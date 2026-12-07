@@ -1748,12 +1748,7 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
     }
 
     @Override
-    public boolean onRequestForQuoteFromTradingEngine(RequestForQuote requestForQuote) {
-        return onRequestForQuote(requestForQuote);
-    }
-
-    @Override
-    public boolean onRequestForQuoteReport(RequestForQuoteReport requestForQuoteReport) {
+    public boolean onRequestForQuoteResponse(RequestForQuoteReport requestForQuoteReport) {
         if (requestForQuoteReport == null) {
             return false;
         }
@@ -1768,11 +1763,6 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
         algorithmNotifier.notifyObserversOnUpdateMessage("RFQ report",
                 requestForQuoteReport.getRfqId() + ": " + requestForQuoteReport.getOutcome());
         return true;
-    }
-
-    @Override
-    public boolean onRequestForQuoteReportFromTradingEngine(RequestForQuoteReport requestForQuoteReport) {
-        return onRequestForQuoteReport(requestForQuoteReport);
     }
 
     public boolean respondToRequestForQuote(RequestForQuote requestForQuote, RequestForQuoteResponse.Status status,

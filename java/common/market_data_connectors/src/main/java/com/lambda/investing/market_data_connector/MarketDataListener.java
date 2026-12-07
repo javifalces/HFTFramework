@@ -4,10 +4,9 @@ import com.lambda.investing.model.market_data.Depth;
 import com.lambda.investing.model.market_data.Trade;
 import com.lambda.investing.model.messaging.Command;
 import com.lambda.investing.model.trading.ExecutionReport;
-import com.lambda.investing.model.trading.RequestForQuote;
-import com.lambda.investing.model.trading.RequestForQuoteReport;
+import com.lambda.investing.model.trading.RequestForQuoteListener;
 
-public interface MarketDataListener {
+public interface MarketDataListener extends RequestForQuoteListener {
 
     boolean onDepthUpdate(Depth depth);
 
@@ -16,13 +15,5 @@ public interface MarketDataListener {
     boolean onCommandUpdate(Command command);
 
     boolean onInfoUpdate(String header, Object message);
-
-    default boolean onRequestForQuote(RequestForQuote requestForQuote) {
-        return true;
-    }
-
-    default boolean onRequestForQuoteReport(RequestForQuoteReport requestForQuoteReport) {
-        return true;
-    }
 
 }

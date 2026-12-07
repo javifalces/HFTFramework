@@ -156,7 +156,7 @@ public abstract class AbstractTradingEngineConnector implements TradingEngineCon
     public void notifyRequestForQuote(RequestForQuote requestForQuote) {
         for (Map<ExecutionReportListener, String> insideMap : listenersManager.values()) {
             for (ExecutionReportListener listener : insideMap.keySet()) {
-                listener.onRequestForQuoteFromTradingEngine(requestForQuote);
+                listener.onRequestForQuote(requestForQuote);
             }
         }
     }
@@ -164,7 +164,7 @@ public abstract class AbstractTradingEngineConnector implements TradingEngineCon
     public void notifyRequestForQuoteReport(RequestForQuoteReport requestForQuoteReport) {
         for (Map<ExecutionReportListener, String> insideMap : listenersManager.values()) {
             for (ExecutionReportListener listener : insideMap.keySet()) {
-                listener.onRequestForQuoteReportFromTradingEngine(requestForQuoteReport);
+                listener.onRequestForQuoteResponse(requestForQuoteReport);
             }
         }
     }

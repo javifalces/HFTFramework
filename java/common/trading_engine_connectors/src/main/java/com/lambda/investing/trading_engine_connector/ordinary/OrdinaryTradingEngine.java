@@ -239,7 +239,7 @@ public class OrdinaryTradingEngine implements TradingEngineConnector, ConnectorL
             RequestForQuote requestForQuote = fromObject(content, RequestForQuote.class);
             for (Map<ExecutionReportListener, String> insideMap : listenersManager.values()) {
                 for (ExecutionReportListener listener : insideMap.keySet()) {
-                    listener.onRequestForQuoteFromTradingEngine(requestForQuote);
+                    listener.onRequestForQuote(requestForQuote);
                 }
             }
         }
@@ -248,7 +248,7 @@ public class OrdinaryTradingEngine implements TradingEngineConnector, ConnectorL
             RequestForQuoteReport requestForQuoteReport = fromObject(content, RequestForQuoteReport.class);
             for (Map<ExecutionReportListener, String> insideMap : listenersManager.values()) {
                 for (ExecutionReportListener listener : insideMap.keySet()) {
-                    listener.onRequestForQuoteReportFromTradingEngine(requestForQuoteReport);
+                    listener.onRequestForQuoteResponse(requestForQuoteReport);
                 }
             }
         }

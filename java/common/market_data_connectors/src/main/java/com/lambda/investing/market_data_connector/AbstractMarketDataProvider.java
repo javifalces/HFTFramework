@@ -125,7 +125,7 @@ public abstract class AbstractMarketDataProvider implements MarketDataProvider {
 
     public void notifyRequestForQuoteReport(RequestForQuoteReport requestForQuoteReport) {
         for (MarketDataListener listener : listenersManager.keySet()) {
-            listener.onRequestForQuoteReport(requestForQuoteReport);
+            listener.onRequestForQuoteResponse(requestForQuoteReport);
         }
     }
 
