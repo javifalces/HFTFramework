@@ -20,6 +20,16 @@ function showTab(id, btn) {
  * @param {string} body  - Secondary body text
  * @param {string} kind  - CSS modifier class: 'algo' or 'market'
  */
+function escapeToastText(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[character]);
+}
+
 function showToast(title, body, kind) {
     const c = document.getElementById('toast-container');
     const t = document.createElement('div');
@@ -32,4 +42,3 @@ function showToast(title, body, kind) {
         setTimeout(() => t.remove(), 400);
     }, TOAST_DURATION);
 }
-

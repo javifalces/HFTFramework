@@ -9,6 +9,7 @@ import com.lambda.investing.data_manager.DataManager;
 import com.lambda.investing.data_manager.FileDataUtils;
 import com.lambda.investing.data_manager.parquet.TableSawParquetDataManager;
 import com.lambda.investing.market_data_connector.AbstractMarketDataConnectorPublisher;
+import com.lambda.investing.market_data_connector.RequestForQuoteReplay;
 import com.lambda.investing.model.asset.Instrument;
 import com.lambda.investing.model.market_data.Depth;
 import com.lambda.investing.model.market_data.DepthParquet;
@@ -58,6 +59,7 @@ public class ParquetMarketDataConnectorPublisher extends AbstractMarketDataConne
         TIMEOUT_CLOSE_PROCESS = timeoutCloseProcess;
     }
     private ParquetFileConfiguration parquetFileConfiguration;
+    private RequestForQuoteReplay requestForQuoteReplay;
     protected Logger logger = LogManager.getLogger(ParquetMarketDataConnectorPublisher.class);
     private Thread readingThread;
 
@@ -78,6 +80,8 @@ public class ParquetMarketDataConnectorPublisher extends AbstractMarketDataConne
 
         this.parquetFileConfiguration = parquetFileConfiguration;
         dates = this.parquetFileConfiguration.getDatesToLoad();
+        requestForQuoteReplay = new RequestForQuoteReplay(parquetFileConfiguration.getInstruments(),
+                parquetFileConfiguration.getStartTime(), parquetFileConfiguration.getEndTime());
 
         readingThread = new Thread(this, "backtestReader");
 //        readingThread = new Thread(this::runAffinity, "backtestReader");
@@ -264,10 +268,12 @@ public class ParquetMarketDataConnectorPublisher extends AbstractMarketDataConne
 
         List<Table> tablesList = new ArrayList<>();
         Table depth = null;
-        for (String depthFile : depthFiles) {
-            depth = readDepth(depthFile, date, logger, dataManager);
-            if (depth != null)
-                tablesList.add(depth);
+        if (depthFiles != null) {
+            for (String depthFile : depthFiles) {
+                depth = readDepth(depthFile, date, logger, dataManager);
+                if (depth != null)
+                    tablesList.add(depth);
+            }
         }
         Table trade = null;
         if (tradesFile != null) {
@@ -310,15 +316,17 @@ public class ParquetMarketDataConnectorPublisher extends AbstractMarketDataConne
     private void loadPathMemory(Date date) throws Exception {
         System.out.println("loading memory " + date.toString() + " parquet files");
         List<String> depthFiles = parquetFileConfiguration.getDepthFilesPath().get(date);
-        if (depthFiles == null) {
+        List<String> tradesFile = parquetFileConfiguration.getTradeFilesPath().get(date);
+        if (depthFiles == null && tradesFile == null) {
             System.out.println("skipping reading depth for date:" + date.toString());
             return;
         }
-        List<String> tradesFile = parquetFileConfiguration.getTradeFilesPath().get(date);
 
         Table dayData = loadMarketData(date, parquetFileConfiguration.getStartTime(), parquetFileConfiguration.getEndTime(), dataManager, depthFiles, tradesFile);
 
-        readingTable.put(date, dayData);
+        if (dayData != null) {
+            readingTable.put(date, dayData);
+        }
 
     }
 
@@ -365,7 +373,27 @@ public class ParquetMarketDataConnectorPublisher extends AbstractMarketDataConne
 
         Date firstDate = this.dates.get(0);
         Table readingTableDate = readingTable.get(firstDate);
+        for (Date date : dates) {
+            Table dayData = readingTable.get(date);
+            if (dayData != null && dayData.rowCount() > 0) {
+                firstDate = date;
+                readingTableDate = dayData;
+                break;
+            }
+        }
+        long timeStamp = 0;
         if (readingTableDate == null || readingTableDate.rowCount() == 0) {
+            if (requestForQuoteReplay.getFirstTimestamp(0) > 0) {
+                timeStamp = requestForQuoteReplay.getFirstTimestamp(System.currentTimeMillis());
+                START_COMMAND.setTimestamp(timeStamp);
+                notifyCommand(TOPIC_COMMAND, START_COMMAND);
+                BACKTEST_IS_READY = true;
+                requestForQuoteReplay.notifyThrough(Long.MAX_VALUE, this);
+                timeStamp = requestForQuoteReplay.getLastTimestamp(timeStamp);
+                endOfBacktest(Stopwatch.createStarted(), timeStamp);
+                System.exit(0);
+                return;
+            }
             System.err.println(
                     "Error readingTableDate is null or size 0!! and readingTable size is " + readingTable.size()
                             + " check LAMBDA_DATA_PATH to " + Configuration.getDataPath());
@@ -375,7 +403,7 @@ public class ParquetMarketDataConnectorPublisher extends AbstractMarketDataConne
             System.exit(-1);
         }
 
-        long timeStamp = readingTableDate.row(0).getLong(TIMESTAMP_COL);
+        timeStamp = requestForQuoteReplay.getFirstTimestamp(readingTableDate.row(0).getLong(TIMESTAMP_COL));
         START_COMMAND.setTimestamp(timeStamp);
         notifyCommand(TOPIC_COMMAND, START_COMMAND);
 
@@ -443,6 +471,7 @@ public class ParquetMarketDataConnectorPublisher extends AbstractMarketDataConne
 
                     try {
                         timeStamp = row.getLong(TIMESTAMP_COL);
+                        requestForQuoteReplay.notifyThrough(timeStamp, this);
                         pb.step();
                         Date dateRow = new Date(timeStamp);
                         //format dateRow to string with format DATE_FORMAT
@@ -529,6 +558,8 @@ public class ParquetMarketDataConnectorPublisher extends AbstractMarketDataConne
 
 
         }
+        requestForQuoteReplay.notifyThrough(Long.MAX_VALUE, this);
+        timeStamp = requestForQuoteReplay.getLastTimestamp(timeStamp);
         endOfBacktest(stopwatch, timeStamp);
 
 

@@ -6,6 +6,7 @@ import com.lambda.investing.data_manager.DataManager;
 import com.lambda.investing.data_manager.csv.CSVDataManager;
 import com.lambda.investing.data_manager.FileDataUtils;
 import com.lambda.investing.market_data_connector.AbstractMarketDataConnectorPublisher;
+import com.lambda.investing.market_data_connector.RequestForQuoteReplay;
 import com.lambda.investing.model.asset.Instrument;
 import com.lambda.investing.model.market_data.Depth;
 import com.lambda.investing.model.market_data.Trade;
@@ -30,6 +31,7 @@ public class CSVMarketDataConnectorPublisher extends AbstractMarketDataConnector
     public static Command START_COMMAND = new Command(Command.ClassMessage.start.name());
 
     private CSVFileConfiguration CSVFileConfiguration;
+    private RequestForQuoteReplay requestForQuoteReplay;
     protected Logger logger = LogManager.getLogger(CSVMarketDataConnectorPublisher.class);
     private Thread readingThread;
 
@@ -43,6 +45,8 @@ public class CSVMarketDataConnectorPublisher extends AbstractMarketDataConnector
         enable = false;
         csvDataManager = new CSVDataManager();
         this.CSVFileConfiguration = CSVFileConfiguration;
+        requestForQuoteReplay = new RequestForQuoteReplay(CSVFileConfiguration.getInstruments(),
+                CSVFileConfiguration.getStartTime(), CSVFileConfiguration.getEndTime());
         readingThread = new Thread(this, "CSVMarketDataConnectorPublisher_reader");
         this.setStatistics(null);//disable statistics
     }
@@ -85,7 +89,19 @@ public class CSVMarketDataConnectorPublisher extends AbstractMarketDataConnector
             e.printStackTrace();
         }
 
-        long timeStamp = readingTable.row(0).getLong(TIMESTAMP_COL);
+        boolean noMarketData = readingTable == null || readingTable.rowCount() == 0;
+        if (noMarketData && requestForQuoteReplay.isEmpty()) {
+            logger.warn("No CSV market data or RFQ data to replay");
+            return;
+        }
+
+        long timeStamp;
+        if (noMarketData) {
+            timeStamp = requestForQuoteReplay.getFirstTimestamp(Long.MAX_VALUE);
+        } else {
+            timeStamp = readingTable.row(0).getLong(TIMESTAMP_COL);
+            timeStamp = requestForQuoteReplay.getFirstTimestamp(timeStamp);
+        }
         START_COMMAND.setTimestamp(timeStamp);
         notifyCommand(TOPIC_COMMAND, START_COMMAND);
 
@@ -109,7 +125,13 @@ public class CSVMarketDataConnectorPublisher extends AbstractMarketDataConnector
             } catch (InterruptedException e) {
                 logger.error("can't sleep waiting ", e);
             }
+        }
 
+        if (noMarketData) {
+            requestForQuoteReplay.notifyThrough(Long.MAX_VALUE, this);
+            STOP_COMMAND.setTimestamp(requestForQuoteReplay.getLastTimestamp(timeStamp));
+            notifyCommand(TOPIC_COMMAND, STOP_COMMAND);
+            return;
         }
 
         //System.setErr(App.ERR_STREAM_CONSOLE);
@@ -119,6 +141,7 @@ public class CSVMarketDataConnectorPublisher extends AbstractMarketDataConnector
                 try {
                     Row row = readingTable.row(rowNumber);
                     timeStamp = row.getLong(TIMESTAMP_COL);
+                    requestForQuoteReplay.notifyThrough(timeStamp, this);
 
                     pb.step();
                     pb.setExtraMessage(new Date(timeStamp).toString());
@@ -159,6 +182,8 @@ public class CSVMarketDataConnectorPublisher extends AbstractMarketDataConnector
                 }
             }
         }
+        requestForQuoteReplay.notifyThrough(Long.MAX_VALUE, this);
+        timeStamp = requestForQuoteReplay.getLastTimestamp(timeStamp);
         System.out.println("Finished reading backtest CSV ");
         logger.info("************************* END OF CSV ***************");
         logger.info("End of {} reading table", this.getClass().getSimpleName());

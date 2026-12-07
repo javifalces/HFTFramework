@@ -12,6 +12,7 @@ import com.lambda.investing.model.candle.Candle;
 import com.lambda.investing.model.candle.CandleType;
 import com.lambda.investing.model.candle.CandlesInfoRequest;
 import com.lambda.investing.model.messaging.TypeMessage;
+import com.lambda.investing.model.messaging.TopicUtils;
 import com.lambda.investing.model.portfolio.Portfolio;
 import com.lambda.investing.model.trading.ExecutionReport;
 import com.lambda.investing.model.trading.ExecutionReportStatus;
@@ -136,17 +137,23 @@ public abstract class AbstractBrokerTradingEngine implements TradingEngineConnec
         if (requestForQuote.getTimestamp() == 0) {
             requestForQuote.setTimestamp(System.currentTimeMillis());
         }
+        String instrument = requestForQuote.getRequestForQuoteInstrument() == null
+                ? null : requestForQuote.getRequestForQuoteInstrument().getInstrument();
+        String topic = instrument == null ? TypeMessage.request_for_quote.toString()
+                : TopicUtils.getTopic(instrument, TypeMessage.request_for_quote);
         executionReportConnectorPublisher.publish(executionReportConnectorConfiguration,
-                TypeMessage.request_for_quote, TypeMessage.request_for_quote.toString(), requestForQuote);
+                TypeMessage.request_for_quote, topic, requestForQuote);
     }
 
     public void notifyRequestForQuoteReport(RequestForQuoteReport requestForQuoteReport) {
         if (requestForQuoteReport.getTimestamp() == 0) {
             requestForQuoteReport.setTimestamp(System.currentTimeMillis());
         }
+        String instrument = requestForQuoteReport.getInstrument();
+        String topic = instrument == null ? TypeMessage.request_for_quote_report.toString()
+                : TopicUtils.getTopic(instrument, TypeMessage.request_for_quote_report);
         executionReportConnectorPublisher.publish(executionReportConnectorConfiguration,
-                TypeMessage.request_for_quote_report, TypeMessage.request_for_quote_report.toString(),
-                requestForQuoteReport);
+                TypeMessage.request_for_quote_report, topic, requestForQuoteReport);
     }
 
     @Override

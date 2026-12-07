@@ -143,8 +143,11 @@ public class ZeroMqTradingEngineConnector extends AbstractTradingEngineConnector
 		if (isPaperTrading && paperTradingEngine != null) {
 			return paperTradingEngine.requestForQuoteResponse(response);
 		}
+		String topic = response.getInstrument() == null
+				? TypeMessage.request_for_quote_response.toString()
+				: TopicUtils.getTopic(response.getInstrument(), TypeMessage.request_for_quote_response);
 		this.zeroMqPublisher.publish(this.zeroMqConfigurationOrderRequest, TypeMessage.request_for_quote_response,
-				TypeMessage.request_for_quote_response.toString(), response);
+				topic, response);
 		return true;
 	}
 

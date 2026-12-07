@@ -82,7 +82,6 @@ public class PaperTradingEngine extends AbstractPaperExecutionReportConnectorPub
     private boolean isBacktest = false;
     private boolean isPaperTrading = false;
     private boolean rejectAllOrders = false;
-    private Map<String, RequestForQuoteResponse> requestForQuoteResponses = new ConcurrentHashMap<>();
 
     public List<Instrument> getInstrumentsList() {
         return instrumentsList;
@@ -108,11 +107,7 @@ public class PaperTradingEngine extends AbstractPaperExecutionReportConnectorPub
 
     @Override
     public boolean requestForQuoteResponse(RequestForQuoteResponse response) {
-        if (response == null || response.getRfqId() == null || response.getStatus() == null) {
-            return false;
-        }
-        requestForQuoteResponses.put(response.getRfqId(), response);
-        return true;
+        return response != null && response.getRfqId() != null && response.getStatus() != null;
     }
 
     public PaperTradingEngine(TradingEngineConnector tradingEngineConnector, MarketDataProvider marketDataProvider,

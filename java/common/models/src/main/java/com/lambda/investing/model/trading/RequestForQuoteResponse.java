@@ -14,6 +14,7 @@ public class RequestForQuoteResponse implements Serializable {
     }
 
     private String rfqId;
+    private String instrument;
     private String algorithmInfo;
     private Status status;
     private boolean autoReply;
@@ -27,6 +28,18 @@ public class RequestForQuoteResponse implements Serializable {
     public RequestForQuoteResponse(String rfqId, String algorithmInfo, Status status, boolean autoReply,
                                    double price, String message, long timestamp) {
         this.rfqId = rfqId;
+        this.algorithmInfo = algorithmInfo;
+        this.status = status;
+        this.autoReply = autoReply;
+        this.price = price;
+        this.message = message;
+        this.timestamp = timestamp;
+    }
+
+    public RequestForQuoteResponse(String rfqId, String instrument, String algorithmInfo, Status status,
+                                   boolean autoReply, double price, String message, long timestamp) {
+        this.rfqId = rfqId;
+        this.instrument = instrument;
         this.algorithmInfo = algorithmInfo;
         this.status = status;
         this.autoReply = autoReply;

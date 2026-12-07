@@ -1731,6 +1731,14 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
 
     @Override
     public boolean onRequestForQuote(RequestForQuote requestForQuote) {
+        if (requestForQuote == null) {
+            return false;
+        }
+        RequestForQuoteInstrument requestInstrument = requestForQuote.getRequestForQuoteInstrument();
+        if (requestInstrument != null && requestInstrument.getInstrument() != null
+                && !isMyInstrument(requestInstrument.getInstrument())) {
+            return false;
+        }
         if (requestForQuote.getTimestamp() != 0 && isBacktest) {
             timeService.setCurrentTimestamp(requestForQuote.getTimestamp());
         }
@@ -1746,6 +1754,13 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
 
     @Override
     public boolean onRequestForQuoteReport(RequestForQuoteReport requestForQuoteReport) {
+        if (requestForQuoteReport == null) {
+            return false;
+        }
+        if (requestForQuoteReport.getInstrument() != null
+                && !isMyInstrument(requestForQuoteReport.getInstrument())) {
+            return false;
+        }
         if (requestForQuoteReport.getTimestamp() != 0 && isBacktest) {
             timeService.setCurrentTimestamp(requestForQuoteReport.getTimestamp());
         }
@@ -1762,39 +1777,14 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
 
     public boolean respondToRequestForQuote(RequestForQuote requestForQuote, RequestForQuoteResponse.Status status,
                                             boolean autoReply, double price, String message) {
-        RequestForQuoteResponse response = new RequestForQuoteResponse(requestForQuote.getRfqId(), algorithmInfo,
-                status, autoReply, price, message, getCurrentTimestamp());
-        boolean sent = algorithmConnectorConfiguration.getTradingEngineConnector().requestForQuoteResponse(response);
-        algorithmNotifier.notifyObserversOnUpdateMessage("RFQ " + status,
-                requestForQuote.getRfqId() + (message == null || message.isBlank() ? "" : ": " + message));
-        return sent;
-    }
-
-    @Override
-    public boolean onRequestForQuote(RequestForQuote requestForQuote) {
-        if (requestForQuote.getTimestamp() != 0 && isBacktest) {
-            timeService.setCurrentTimestamp(requestForQuote.getTimestamp());
+        if (requestForQuote == null || requestForQuote.getRfqId() == null
+                || requestForQuote.getRfqId().isBlank() || status == null) {
+            return false;
         }
-        addStatistics(RECEIVE_STATS + " request_for_quote." + requestForQuote.getRfqId());
-        algorithmNotifier.notifyObserversOnRequestForQuote(requestForQuote);
-        return true;
-    }
-
-    @Override
-    public boolean onRequestForQuoteReport(RequestForQuoteReport requestForQuoteReport) {
-        if (requestForQuoteReport.getTimestamp() != 0 && isBacktest) {
-            timeService.setCurrentTimestamp(requestForQuoteReport.getTimestamp());
-        }
-        addStatistics(RECEIVE_STATS + " request_for_quote_report." + requestForQuoteReport.getRfqId());
-        algorithmNotifier.notifyObserversOnUpdateMessage("RFQ report",
-                requestForQuoteReport.getRfqId() + ": " + requestForQuoteReport.getOutcome());
-        return true;
-    }
-
-    public boolean respondToRequestForQuote(RequestForQuote requestForQuote, RequestForQuoteResponse.Status status,
-                                            boolean autoReply, double price, String message) {
-        RequestForQuoteResponse response = new RequestForQuoteResponse(requestForQuote.getRfqId(), algorithmInfo,
-                status, autoReply, price, message, getCurrentTimestamp());
+        RequestForQuoteInstrument requestInstrument = requestForQuote.getRequestForQuoteInstrument();
+        String instrument = requestInstrument == null ? null : requestInstrument.getInstrument();
+        RequestForQuoteResponse response = new RequestForQuoteResponse(requestForQuote.getRfqId(), instrument,
+                algorithmInfo, status, autoReply, price, message, getCurrentTimestamp());
         boolean sent = algorithmConnectorConfiguration.getTradingEngineConnector().requestForQuoteResponse(response);
         algorithmNotifier.notifyObserversOnUpdateMessage("RFQ " + status,
                 requestForQuote.getRfqId() + (message == null || message.isBlank() ? "" : ": " + message));

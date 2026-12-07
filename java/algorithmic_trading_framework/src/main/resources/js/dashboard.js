@@ -1380,7 +1380,7 @@ function handleMessage(msg) {
             break;
         case 'MESSAGE':
             if ((msg.data?.name || '').toUpperCase().includes('RFQ')) {
-                showToast(msg.data.name || 'RFQ', msg.data.body || '', 'rfq');
+                showToast(escapeToastText(msg.data.name || 'RFQ'), escapeToastText(msg.data.body || ''), 'rfq');
             }
             break;
         case 'REQUEST_FOR_QUOTE':
@@ -1389,18 +1389,7 @@ function handleMessage(msg) {
                 msg.data?.requestForQuoteInstrument?.instrument,
                 msg.data?.quantity,
                 msg.data?.verb
-            ].filter(Boolean).join(' · '), 'rfq');
-            if ((msg.data?.name || '').toUpperCase().includes('RFQ')) {
-                showToast(msg.data.name || 'RFQ', msg.data.body || '', 'rfq');
-            }
-            break;
-        case 'REQUEST_FOR_QUOTE':
-            showToast('Request for quote', [
-                msg.data?.rfqId,
-                msg.data?.requestForQuoteInstrument?.instrument,
-                msg.data?.quantity,
-                msg.data?.verb
-            ].filter(Boolean).join(' · '), 'rfq');
+            ].filter(Boolean).map(escapeToastText).join(' · '), 'rfq');
             break;
         case 'TRADE':
             onTrade(msg);

@@ -352,11 +352,6 @@ public class WebAlgorithmObserver implements AlgorithmObserver {
     }
 
     @Override
-    public void onUpdateRequestForQuote(String algorithmInfo, RequestForQuote requestForQuote) {
-        server.broadcastUpdate(buildMessage("REQUEST_FOR_QUOTE", algorithmInfo, requestForQuote, currentTimeMs()));
-    }
-
-    @Override
     public void onOrderRequest(String algorithmInfo, OrderRequest orderRequest) {
         String json = buildMessage("ORDER_REQUEST", algorithmInfo, orderRequest, currentTimeMs());
         server.broadcastUpdate(json);
