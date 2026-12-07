@@ -3,7 +3,6 @@ package com.lambda.investing.fix;
 import com.lambda.investing.fix.adapter.Fix42MessageAdapter;
 import com.lambda.investing.fix.adapter.Fix44FixDictionary;
 import com.lambda.investing.fix.adapter.Fix44MessageAdapter;
-import com.lambda.investing.fix.adapter.Fix44MessageAdapter;
 import com.lambda.investing.fix.adapter.Fix50Sp2MessageAdapter;
 import com.lambda.investing.fix.adapter.FixMessageAdapter;
 import uk.co.real_logic.artio.dictionary.FixDictionary;

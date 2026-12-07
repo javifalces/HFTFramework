@@ -17,6 +17,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import uk.co.real_logic.artio.Reply;
 import uk.co.real_logic.artio.builder.AbstractLogonEncoder;
+import uk.co.real_logic.artio.builder.AbstractLogoutEncoder;
 import uk.co.real_logic.artio.engine.EngineConfiguration;
 import uk.co.real_logic.artio.engine.FixEngine;
 import uk.co.real_logic.artio.library.FixLibrary;
@@ -42,12 +43,12 @@ public class FixBrokerConnector implements SessionHandler {
     public static final long NOT_CONNECTED = -1000;
     public static final long SEND_ERROR = -1001;
 
-    static final long EXECUTION_REPORT = packMessageType("8");
-    static final long ORDER_CANCEL_REJECT = packMessageType("9");
-    static final long MARKET_DATA_SNAPSHOT = packMessageType("W");
-    static final long MARKET_DATA_INCREMENTAL = packMessageType("X");
-    static final long MARKET_DATA_REQUEST_REJECT = packMessageType("Y");
-    static final long BUSINESS_MESSAGE_REJECT = packMessageType("j");
+    public static final long EXECUTION_REPORT = packMessageType("8");
+    public static final long ORDER_CANCEL_REJECT = packMessageType("9");
+    public static final long MARKET_DATA_SNAPSHOT = packMessageType("W");
+    public static final long MARKET_DATA_INCREMENTAL = packMessageType("X");
+    public static final long MARKET_DATA_REQUEST_REJECT = packMessageType("Y");
+    public static final long BUSINESS_MESSAGE_REJECT = packMessageType("j");
 
     private static final int POLL_FRAGMENT_LIMIT = 20;
     private static final Map<String, FixBrokerConnector> INSTANCES = new ConcurrentHashMap<>();
@@ -249,7 +250,8 @@ public class FixBrokerConnector implements SessionHandler {
                     .targetSubId(configuration.getTargetSubId())
                     .resetSeqNum(configuration.isResetSeqNumOnLogon())
                     .timeoutInMs(configuration.getLogonTimeoutMs())
-                    .fixDictionary(adapter.fixDictionary()));
+                    .fixDictionary(adapter.fixDictionary())
+                    .build());
             return 1;
         }
         return 0;
@@ -261,33 +263,39 @@ public class FixBrokerConnector implements SessionHandler {
     }
 
     public long sendNewOrderSingle(FixOrderParameters order) {
-        return send(adapter.newOrderSingle(order));
+        synchronized (sendLock) {
+            return sendLocked(adapter.newOrderSingle(order));
+        }
     }
 
     public long sendOrderCancelRequest(FixOrderParameters order) {
-        return send(adapter.orderCancelRequest(order));
+        synchronized (sendLock) {
+            return sendLocked(adapter.orderCancelRequest(order));
+        }
     }
 
     public long sendOrderCancelReplaceRequest(FixOrderParameters order) {
-        return send(adapter.orderCancelReplaceRequest(order));
+        synchronized (sendLock) {
+            return sendLocked(adapter.orderCancelReplaceRequest(order));
+        }
     }
 
     public long sendMarketDataRequest(FixMarketDataRequestParameters request) {
-        return send(adapter.marketDataRequest(request));
+        synchronized (sendLock) {
+            return sendLocked(adapter.marketDataRequest(request));
+        }
     }
 
-    private long send(uk.co.real_logic.artio.builder.Encoder encoder) {
-        synchronized (sendLock) {
-            Session current = session;
-            if (current == null || !current.isActive()) {
-                return NOT_CONNECTED;
-            }
-            try {
-                return current.trySend(encoder);
-            } catch (RuntimeException e) {
-                logger.error("Unable to encode FIX message type {}", encoder.messageType(), e);
-                return SEND_ERROR;
-            }
+    private long sendLocked(uk.co.real_logic.artio.builder.Encoder encoder) {
+        Session current = session;
+        if (current == null || !current.isActive()) {
+            return NOT_CONNECTED;
+        }
+        try {
+            return current.trySend(encoder);
+        } catch (RuntimeException e) {
+            logger.error("Unable to encode FIX message type {}", encoder.messageType(), e);
+            return SEND_ERROR;
         }
     }
 
@@ -341,6 +349,10 @@ public class FixBrokerConnector implements SessionHandler {
         @Override
         public void configureLogon(AbstractLogonEncoder logon, long sessionId) {
             adapter.configureLogon(logon, configuration);
+        }
+
+        @Override
+        public void configureLogout(AbstractLogoutEncoder logout, long sessionId) {
         }
     }
 }

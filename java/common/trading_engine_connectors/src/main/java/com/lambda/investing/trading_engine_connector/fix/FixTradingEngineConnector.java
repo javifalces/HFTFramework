@@ -17,7 +17,7 @@ import com.lambda.investing.model.trading.OrderRequest;
 import com.lambda.investing.model.trading.OrderRequestAction;
 import com.lambda.investing.model.trading.OrderType;
 import com.lambda.investing.model.trading.Verb;
-import io.aeron.logbuffer.ControlledFragmentHandler.Action;
+import com.lambda.investing.trading_engine_connector.AbstractBrokerTradingEngine;
 import org.agrona.DirectBuffer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -69,12 +69,18 @@ public class FixTradingEngineConnector extends AbstractBrokerTradingEngine imple
         if (request == null || request.getOrderRequestAction() == null) {
             return reject(request, "OrderRequestAction is missing");
         }
+        if (request.getClientOrderId() == null || request.getClientOrderId().isEmpty()) {
+            return reject(request, "ClientOrderID is required");
+        }
         Instrument instrument = Instrument.getInstrument(request.getInstrument());
         if (instrument == null) {
             return reject(request, "Unknown instrument " + request.getInstrument());
         }
         OrderRequest original = null;
         if (request.getOrderRequestAction() != OrderRequestAction.Send) {
+            if (request.getOrigClientOrderId() == null || request.getOrigClientOrderId().isEmpty()) {
+                return reject(request, "OrigClientOrderID is required");
+            }
             original = requestsByClientOrderId.get(request.getOrigClientOrderId());
             if (original == null) {
                 return reject(request, String.format(REJECT_ORIG_NOT_FOUND_FORMAT,
@@ -88,7 +94,8 @@ public class FixTradingEngineConnector extends AbstractBrokerTradingEngine imple
             if (invalidReason != null) {
                 result = FixBrokerConnector.SEND_ERROR;
             } else {
-                requestsByClientOrderId.put(request.getClientOrderId(), request);
+                OrderRequest normalizedRequest = normalizedRequest(request, original, parameters);
+                requestsByClientOrderId.put(normalizedRequest.getClientOrderId(), normalizedRequest);
                 switch (request.getOrderRequestAction()) {
                     case Send:
                         result = brokerConnector.sendNewOrderSingle(parameters);
@@ -139,32 +146,63 @@ public class FixTradingEngineConnector extends AbstractBrokerTradingEngine imple
 
         OrderType type = request.getOrderType() == null && original != null
                 ? original.getOrderType() : request.getOrderType();
+        output.timeInForce = configuration.getLimitTimeInForce();
         if (type == OrderType.Market) {
             output.ordType = '1';
         } else if (type == OrderType.Limit || type == OrderType.InmediateOrCancel) {
             output.ordType = '2';
-            output.timeInForce = type == OrderType.InmediateOrCancel ? '3' : configuration.getLimitTimeInForce();
+            if (type == OrderType.InmediateOrCancel) {
+                output.timeInForce = '3';
+            }
         } else if (type == OrderType.Stop) {
             output.ordType = '3';
         } else {
             return "Unsupported FIX order type " + type;
         }
 
-        output.quantity = request.getQuantity() > 0 ? request.getQuantity()
+        double quantity = request.getQuantity() > 0 ? request.getQuantity()
                 : original == null ? request.getQuantity() : original.getQuantity();
+        output.quantity = instrument.roundQty(quantity);
         if (!Double.isFinite(output.quantity) || output.quantity <= 0) {
             return "FIX order quantity must be positive";
         }
         double requestPrice = request.getPrice();
-        output.price = requestPrice != OrderRequest.NOT_SET_PRICE_VALUE && Double.isFinite(requestPrice)
+        double price = requestPrice != OrderRequest.NOT_SET_PRICE_VALUE && Double.isFinite(requestPrice)
                 ? requestPrice : original == null ? Double.NaN : original.getPrice();
-        if ((output.ordType == '2' || output.ordType == '3') && !Double.isFinite(output.price)) {
-            return "FIX limit and stop orders require a price";
+        if (Double.isFinite(price)) {
+            price = instrument.roundPrice(price);
+        }
+        if (output.ordType == '2' && !Double.isFinite(price)) {
+            return "FIX limit orders require a price";
         }
         if (output.ordType == '3') {
-            output.stopPx = output.price;
+            if (!Double.isFinite(price)) {
+                return "FIX stop orders require a stop price";
+            }
+            output.stopPx = price;
+        } else {
+            output.price = price;
         }
         return null;
+    }
+
+    private OrderRequest normalizedRequest(OrderRequest request, OrderRequest original,
+                                            FixOrderParameters parameters) {
+        OrderRequest normalized = (OrderRequest) request.clone();
+        if (normalized.getVerb() == null && original != null) {
+            normalized.setVerb(original.getVerb());
+        }
+        if (normalized.getOrderType() == null && original != null) {
+            normalized.setOrderType(original.getOrderType());
+        }
+        normalized.setQuantity(parameters.quantity);
+        double effectivePrice = Double.isFinite(parameters.stopPx) ? parameters.stopPx : parameters.price;
+        if (Double.isFinite(effectivePrice)) {
+            normalized.setPrice(effectivePrice);
+        } else if (original != null) {
+            normalized.setPrice(original.getPrice());
+        }
+        return normalized;
     }
 
     private boolean reject(OrderRequest request, String reason) {
@@ -218,11 +256,15 @@ public class FixTradingEngineConnector extends AbstractBrokerTradingEngine imple
         }
         ExecutionReport report = new ExecutionReport(request);
         report.setClientOrderId(clientOrderId == null ? request.getClientOrderId() : clientOrderId);
-        report.setOrigClientOrderId(originalClientOrderId);
+        if (originalClientOrderId != null) {
+            report.setOrigClientOrderId(originalClientOrderId);
+        }
         report.setExecutionReportStatus(status);
         report.setInstrument(request.getInstrument());
         report.setVerb(request.getVerb());
-        report.setQuantity(valueOr(reader.getDouble(FixTags.ORDER_QTY), request.getQuantity()));
+        double reportedQuantity = reader.getDouble(FixTags.ORDER_QTY);
+        report.setQuantity(Double.isFinite(reportedQuantity) && reportedQuantity > 0
+                ? reportedQuantity : request.getQuantity());
         double lastQuantity = reader.getDouble(FixTags.LAST_QTY);
         report.setLastQuantity(Double.isFinite(lastQuantity) ? lastQuantity : 0);
         double cumulative = reader.getDouble(FixTags.CUM_QTY);
@@ -241,9 +283,18 @@ public class FixTradingEngineConnector extends AbstractBrokerTradingEngine imple
             orderIdsByClientOrderId.put(report.getClientOrderId(), orderId);
         }
         notifyExecutionReport(report);
+        boolean replacementAccepted = request.getOrderRequestAction() == OrderRequestAction.Modify
+                && (execType == '5' || execType == 0 && orderStatus == '5');
+        if (replacementAccepted && originalClientOrderId != null) {
+            removeClientOrderId(originalClientOrderId);
+        }
         if (status == ExecutionReportStatus.CompletelyFilled || status == ExecutionReportStatus.Cancelled
-                || status == ExecutionReportStatus.Rejected || status == ExecutionReportStatus.CancelRejected) {
+                || status == ExecutionReportStatus.CancelRejected
+                || status == ExecutionReportStatus.Rejected
+                && request.getOrderRequestAction() == OrderRequestAction.Send) {
             cleanup(report.getClientOrderId(), originalClientOrderId);
+        } else if (status == ExecutionReportStatus.Rejected) {
+            removeClientOrderId(report.getClientOrderId());
         }
     }
 
@@ -266,20 +317,22 @@ public class FixTradingEngineConnector extends AbstractBrokerTradingEngine imple
             report.setExecutionReportStatus(ExecutionReportStatus.CancelRejected);
         }
         notifyExecutionReport(report);
-        cleanup(clientOrderId, originalClientOrderId);
+        removeClientOrderId(clientOrderId);
     }
 
     private void cleanup(String clientOrderId, String originalClientOrderId) {
         if (clientOrderId != null) {
-            requestsByClientOrderId.remove(clientOrderId);
-            cumulativeQuantityByClientOrderId.remove(clientOrderId);
-            orderIdsByClientOrderId.remove(clientOrderId);
+            removeClientOrderId(clientOrderId);
         }
         if (originalClientOrderId != null) {
-            requestsByClientOrderId.remove(originalClientOrderId);
-            cumulativeQuantityByClientOrderId.remove(originalClientOrderId);
-            orderIdsByClientOrderId.remove(originalClientOrderId);
+            removeClientOrderId(originalClientOrderId);
         }
+    }
+
+    private void removeClientOrderId(String clientOrderId) {
+        requestsByClientOrderId.remove(clientOrderId);
+        cumulativeQuantityByClientOrderId.remove(clientOrderId);
+        orderIdsByClientOrderId.remove(clientOrderId);
     }
 
     private static double valueOr(double value, double fallback) {
@@ -288,6 +341,9 @@ public class FixTradingEngineConnector extends AbstractBrokerTradingEngine imple
 
     public static ExecutionReportStatus status(char execType, char orderStatus, double leavesQty) {
         char code = execType != 0 ? execType : orderStatus;
+        if (code == 'I') {
+            code = orderStatus;
+        }
         switch (code) {
             case '0':
             case '5':
@@ -297,11 +353,16 @@ public class FixTradingEngineConnector extends AbstractBrokerTradingEngine imple
                 return ExecutionReportStatus.PartialFilled;
             case '2':
                 return ExecutionReportStatus.CompletelyFilled;
+            case 'F':
+                return leavesQty == 0 || orderStatus == '2' ? ExecutionReportStatus.CompletelyFilled
+                        : ExecutionReportStatus.PartialFilled;
             case '4':
+            case '3':
             case 'C':
                 return ExecutionReportStatus.Cancelled;
             case '8':
                 return ExecutionReportStatus.Rejected;
+            case 'D':
             case '6':
             case 'E':
                 return leavesQty > 0 ? ExecutionReportStatus.Active : ExecutionReportStatus.Cancelled;

@@ -44,13 +44,19 @@ public final class FixMarketDataConnector implements FixApplicationListener {
         }
     }
 
-    public void start() {
+    public synchronized void start() {
         if (started) {
             return;
         }
         started = true;
-        brokerConnector.register(this);
-        brokerConnector.start();
+        try {
+            brokerConnector.register(this);
+            brokerConnector.start();
+        } catch (RuntimeException e) {
+            brokerConnector.deregister(this);
+            started = false;
+            throw e;
+        }
     }
 
     private void subscribe(Instrument instrument) {
@@ -71,15 +77,36 @@ public final class FixMarketDataConnector implements FixApplicationListener {
         }
     }
 
-    public void stop() {
+    public synchronized void stop() {
         if (started) {
+            for (Map.Entry<String, String> entry : requestInstruments.entrySet()) {
+                Instrument instrument = Instrument.getInstrument(entry.getValue());
+                if (instrument == null) {
+                    continue;
+                }
+                FixMarketDataRequestParameters request = new FixMarketDataRequestParameters();
+                instrumentMapper.fill(request, instrument);
+                request.mdReqId = entry.getKey();
+                request.subscriptionRequestType = FixMarketDataRequestParameters.UNSUBSCRIBE;
+                request.marketDepth = configuration.getMarketDataDepth();
+                request.incremental = configuration.isMarketDataIncremental();
+                request.includeTrades = configuration.isMarketDataSubscribeTrades();
+                long result = brokerConnector.sendMarketDataRequest(request);
+                if (result < 0) {
+                    logger.warn("FIX market-data unsubscribe failed for {}: {}", entry.getValue(), result);
+                }
+            }
+            requestInstruments.clear();
             brokerConnector.deregister(this);
             started = false;
         }
     }
 
     @Override
-    public void onLogon(FixBrokerConnector connector) {
+    public synchronized void onLogon(FixBrokerConnector connector) {
+        if (!started) {
+            return;
+        }
         for (String instrumentPk : orderBooks.keySet()) {
             subscribe(Instrument.getInstrument(instrumentPk));
         }
@@ -87,7 +114,12 @@ public final class FixMarketDataConnector implements FixApplicationListener {
 
     @Override
     public void onDisconnect(FixBrokerConnector connector) {
-        orderBooks.values().forEach(FixOrderBook::clear);
+        for (FixOrderBook book : orderBooks.values()) {
+            book.clear();
+            Depth depth = Depth.getInstancePool();
+            book.copyTo(depth, System.currentTimeMillis());
+            listener.onDepthUpdate(book.getInstrumentPk(), depth);
+        }
     }
 
     @Override
