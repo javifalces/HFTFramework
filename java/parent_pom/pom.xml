@@ -123,6 +123,8 @@
         <openhft.chroniclequeue.version>2026.1</openhft.chroniclequeue.version>
         <maven.artifact.checksumPolicy>warn</maven.artifact.checksumPolicy>
         <netty.version>4.1.108.Final</netty.version>
+        <artio.version>0.188.1</artio.version>
+        <exec.plugin.version>3.1.0</exec.plugin.version>
 
         <!-- default off locally; CI/release enables with -Dgpg.skip=false -->
         <gpg.skip>true</gpg.skip>
@@ -193,6 +195,24 @@
                 <groupId>io.github.javifalces</groupId>
                 <artifactId>broker_connector_instances</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>io.github.javifalces</groupId>
+                <artifactId>fix_codecs</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>uk.co.real-logic</groupId>
+                <artifactId>artio-core</artifactId>
+                <version>${artio.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>uk.co.real-logic</groupId>
+                <artifactId>artio-codecs</artifactId>
+                <version>${artio.version}</version>
             </dependency>
 
             <dependency>
@@ -1442,4 +1462,3 @@
 
 
 </project>
-

@@ -31,6 +31,15 @@
             <artifactId>connectors</artifactId>
         </dependency>
 
+        <dependency>
+            <groupId>io.github.javifalces</groupId>
+            <artifactId>fix_codecs</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>uk.co.real-logic</groupId>
+            <artifactId>artio-core</artifactId>
+        </dependency>
+
 
         <!--binance api -->
         <dependency>

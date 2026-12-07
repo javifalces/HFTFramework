@@ -17,6 +17,7 @@
         <module>models</module>
         <module>connectors</module>
         <module>data_manager</module>
+        <module>fix_codecs</module>
         <module>broker_connector_instances</module>
         <module>market_data_connectors</module>
         <module>trading_engine_connectors</module>
