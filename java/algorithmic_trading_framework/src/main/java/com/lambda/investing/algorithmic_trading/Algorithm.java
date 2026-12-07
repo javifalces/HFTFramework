@@ -1776,6 +1776,7 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
         RequestForQuoteResponse response = new RequestForQuoteResponse(requestForQuote.getRfqId(), instrument,
                 algorithmInfo, status, autoReply, price, message, getCurrentTimestamp());
         boolean sent = algorithmConnectorConfiguration.getTradingEngineConnector().requestForQuoteResponse(response);
+        algorithmNotifier.notifyObserversOnRequestForQuoteResponse(response);
         algorithmNotifier.notifyObserversOnUpdateMessage("RFQ " + status,
                 requestForQuote.getRfqId() + (message == null || message.isBlank() ? "" : ": " + message));
         return sent;

@@ -13,7 +13,7 @@ import com.lambda.investing.model.trading.ExecutionReport;
 import com.lambda.investing.model.trading.ExecutionReportStatus;
 import com.lambda.investing.model.trading.OrderRequest;
 import com.lambda.investing.model.trading.RequestForQuote;
-import com.lambda.investing.model.trading.RequestForQuote;
+import com.lambda.investing.model.trading.RequestForQuoteResponse;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -349,6 +349,11 @@ public class WebAlgorithmObserver implements AlgorithmObserver {
     @Override
     public void onUpdateRequestForQuote(String algorithmInfo, RequestForQuote requestForQuote) {
         server.broadcastUpdate(buildMessage("REQUEST_FOR_QUOTE", algorithmInfo, requestForQuote, currentTimeMs()));
+    }
+
+    @Override
+    public void onUpdateRequestForQuoteResponse(String algorithmInfo, RequestForQuoteResponse response) {
+        server.broadcastUpdate(buildMessage("REQUEST_FOR_QUOTE_RESPONSE", algorithmInfo, response, currentTimeMs()));
     }
 
     @Override

@@ -12,6 +12,7 @@ import com.lambda.investing.model.messaging.TypeMessage;
 import com.lambda.investing.model.trading.ExecutionReport;
 import com.lambda.investing.model.trading.OrderRequest;
 import com.lambda.investing.model.trading.RequestForQuote;
+import com.lambda.investing.model.trading.RequestForQuoteResponse;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -46,6 +47,7 @@ public class AlgorithmNotifier {
         CUSTOM_COLUMN,
         MESSAGE,
         REQUEST_FOR_QUOTE,
+        REQUEST_FOR_QUOTE_RESPONSE,
         ORDER_REQUEST,
         EXECUTION_REPORT
     }
@@ -69,7 +71,8 @@ public class AlgorithmNotifier {
             NotificationType.PORTFOLIO_SNAPSHOT,
             NotificationType.ORDER_REQUEST,
             NotificationType.MESSAGE,
-            NotificationType.REQUEST_FOR_QUOTE
+            NotificationType.REQUEST_FOR_QUOTE,
+            NotificationType.REQUEST_FOR_QUOTE_RESPONSE
     );
 
     private final DisruptorConnectorHelper disruptorHelper;
@@ -233,6 +236,17 @@ public class AlgorithmNotifier {
                     }
                 }
             }
+            case REQUEST_FOR_QUOTE_RESPONSE -> {
+                RequestForQuoteResponse response = (RequestForQuoteResponse) wrapper.payload;
+                for (AlgorithmObserver obs : observers) {
+                    try {
+                        obs.onUpdateRequestForQuoteResponse(info, response);
+                    } catch (Exception e) {
+                        logger.error("[{}] observer {} failed on RFQ response {}", info,
+                                obs.getClass().getSimpleName(), response.getRfqId(), e);
+                    }
+                }
+            }
             case ORDER_REQUEST -> {
                 OrderRequest orderRequest = (OrderRequest) wrapper.payload;
                 for (AlgorithmObserver obs : observers) {
@@ -363,6 +377,11 @@ public class AlgorithmNotifier {
     public void notifyObserversOnRequestForQuote(RequestForQuote requestForQuote) {
         if (!hasObservers()) return;
         publishNotification(NotificationType.REQUEST_FOR_QUOTE, requestForQuote);
+    }
+
+    public void notifyObserversOnRequestForQuoteResponse(RequestForQuoteResponse response) {
+        if (!hasObservers()) return;
+        publishNotification(NotificationType.REQUEST_FOR_QUOTE_RESPONSE, response);
     }
 
     // ── order request ─────────────────────────────────────────────────────────
