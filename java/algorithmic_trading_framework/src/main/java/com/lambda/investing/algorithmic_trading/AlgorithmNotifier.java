@@ -12,6 +12,7 @@ import com.lambda.investing.model.messaging.TypeMessage;
 import com.lambda.investing.model.trading.ExecutionReport;
 import com.lambda.investing.model.trading.OrderRequest;
 import com.lambda.investing.model.trading.RequestForQuote;
+import com.lambda.investing.model.trading.RequestForQuoteReport;
 import com.lambda.investing.model.trading.RequestForQuoteResponse;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -48,6 +49,7 @@ public class AlgorithmNotifier {
         MESSAGE,
         REQUEST_FOR_QUOTE,
         REQUEST_FOR_QUOTE_RESPONSE,
+        REQUEST_FOR_QUOTE_REPORT,
         ORDER_REQUEST,
         EXECUTION_REPORT
     }
@@ -247,6 +249,17 @@ public class AlgorithmNotifier {
                     }
                 }
             }
+            case REQUEST_FOR_QUOTE_REPORT -> {
+                RequestForQuoteReport report = (RequestForQuoteReport) wrapper.payload;
+                for (AlgorithmObserver obs : observers) {
+                    try {
+                        obs.onUpdateRequestForQuoteReport(info, report);
+                    } catch (Exception e) {
+                        logger.error("[{}] observer {} failed on RFQ report {}", info,
+                                obs.getClass().getSimpleName(), report.getRfqId(), e);
+                    }
+                }
+            }
             case ORDER_REQUEST -> {
                 OrderRequest orderRequest = (OrderRequest) wrapper.payload;
                 for (AlgorithmObserver obs : observers) {
@@ -382,6 +395,11 @@ public class AlgorithmNotifier {
     public void notifyObserversOnRequestForQuoteResponse(RequestForQuoteResponse response) {
         if (!hasObservers()) return;
         publishNotification(NotificationType.REQUEST_FOR_QUOTE_RESPONSE, response);
+    }
+
+    public void notifyObserversOnRequestForQuoteResponse(RequestForQuoteReport report) {
+        if (!hasObservers()) return;
+        publishNotification(NotificationType.REQUEST_FOR_QUOTE_REPORT, report);
     }
 
     // ── order request ─────────────────────────────────────────────────────────

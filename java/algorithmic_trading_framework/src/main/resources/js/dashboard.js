@@ -1399,6 +1399,12 @@ function handleMessage(msg) {
             ].filter(value => value !== undefined && value !== null && value !== '')
                 .map(escapeToastText).join(' · '), 'rfq');
             break;
+        case 'REQUEST_FOR_QUOTE_REPORT':
+            showToast('RFQ ' + escapeToastText(msg.data?.outcome || 'report'), [
+                msg.data?.rfqId,
+                msg.data?.instrument
+            ].filter(Boolean).map(escapeToastText).join(' · '), 'rfq');
+            break;
         case 'TRADE':
             onTrade(msg);
             // Trigger dashboard refresh when realtime is enabled

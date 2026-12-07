@@ -1760,8 +1760,7 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
             timeService.setCurrentTimestamp(requestForQuoteReport.getTimestamp());
         }
         addStatistics(RECEIVE_STATS + " request_for_quote_report." + requestForQuoteReport.getRfqId());
-        algorithmNotifier.notifyObserversOnUpdateMessage("RFQ report",
-                requestForQuoteReport.getRfqId() + ": " + requestForQuoteReport.getOutcome());
+        algorithmNotifier.notifyObserversOnRequestForQuoteResponse(requestForQuoteReport);
         return true;
     }
 
