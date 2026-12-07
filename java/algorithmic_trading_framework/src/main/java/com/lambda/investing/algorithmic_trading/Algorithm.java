@@ -1729,6 +1729,78 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
         return true;
     }
 
+    @Override
+    public boolean onRequestForQuote(RequestForQuote requestForQuote) {
+        if (requestForQuote.getTimestamp() != 0 && isBacktest) {
+            timeService.setCurrentTimestamp(requestForQuote.getTimestamp());
+        }
+        addStatistics(RECEIVE_STATS + " request_for_quote." + requestForQuote.getRfqId());
+        algorithmNotifier.notifyObserversOnRequestForQuote(requestForQuote);
+        return true;
+    }
+
+    @Override
+    public boolean onRequestForQuoteFromTradingEngine(RequestForQuote requestForQuote) {
+        return onRequestForQuote(requestForQuote);
+    }
+
+    @Override
+    public boolean onRequestForQuoteReport(RequestForQuoteReport requestForQuoteReport) {
+        if (requestForQuoteReport.getTimestamp() != 0 && isBacktest) {
+            timeService.setCurrentTimestamp(requestForQuoteReport.getTimestamp());
+        }
+        addStatistics(RECEIVE_STATS + " request_for_quote_report." + requestForQuoteReport.getRfqId());
+        algorithmNotifier.notifyObserversOnUpdateMessage("RFQ report",
+                requestForQuoteReport.getRfqId() + ": " + requestForQuoteReport.getOutcome());
+        return true;
+    }
+
+    @Override
+    public boolean onRequestForQuoteReportFromTradingEngine(RequestForQuoteReport requestForQuoteReport) {
+        return onRequestForQuoteReport(requestForQuoteReport);
+    }
+
+    public boolean respondToRequestForQuote(RequestForQuote requestForQuote, RequestForQuoteResponse.Status status,
+                                            boolean autoReply, double price, String message) {
+        RequestForQuoteResponse response = new RequestForQuoteResponse(requestForQuote.getRfqId(), algorithmInfo,
+                status, autoReply, price, message, getCurrentTimestamp());
+        boolean sent = algorithmConnectorConfiguration.getTradingEngineConnector().requestForQuoteResponse(response);
+        algorithmNotifier.notifyObserversOnUpdateMessage("RFQ " + status,
+                requestForQuote.getRfqId() + (message == null || message.isBlank() ? "" : ": " + message));
+        return sent;
+    }
+
+    @Override
+    public boolean onRequestForQuote(RequestForQuote requestForQuote) {
+        if (requestForQuote.getTimestamp() != 0 && isBacktest) {
+            timeService.setCurrentTimestamp(requestForQuote.getTimestamp());
+        }
+        addStatistics(RECEIVE_STATS + " request_for_quote." + requestForQuote.getRfqId());
+        algorithmNotifier.notifyObserversOnRequestForQuote(requestForQuote);
+        return true;
+    }
+
+    @Override
+    public boolean onRequestForQuoteReport(RequestForQuoteReport requestForQuoteReport) {
+        if (requestForQuoteReport.getTimestamp() != 0 && isBacktest) {
+            timeService.setCurrentTimestamp(requestForQuoteReport.getTimestamp());
+        }
+        addStatistics(RECEIVE_STATS + " request_for_quote_report." + requestForQuoteReport.getRfqId());
+        algorithmNotifier.notifyObserversOnUpdateMessage("RFQ report",
+                requestForQuoteReport.getRfqId() + ": " + requestForQuoteReport.getOutcome());
+        return true;
+    }
+
+    public boolean respondToRequestForQuote(RequestForQuote requestForQuote, RequestForQuoteResponse.Status status,
+                                            boolean autoReply, double price, String message) {
+        RequestForQuoteResponse response = new RequestForQuoteResponse(requestForQuote.getRfqId(), algorithmInfo,
+                status, autoReply, price, message, getCurrentTimestamp());
+        boolean sent = algorithmConnectorConfiguration.getTradingEngineConnector().requestForQuoteResponse(response);
+        algorithmNotifier.notifyObserversOnUpdateMessage("RFQ " + status,
+                requestForQuote.getRfqId() + (message == null || message.isBlank() ? "" : ": " + message));
+        return sent;
+    }
+
     private boolean isMyLastTrade(Trade trade) {
         for (ExecutionReport executionReport : erTradesProcessed) {
             //first is the last one

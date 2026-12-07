@@ -17,6 +17,9 @@ import com.lambda.investing.model.trading.ExecutionReport;
 import com.lambda.investing.model.trading.ExecutionReportStatus;
 import com.lambda.investing.model.trading.OrderRequest;
 import com.lambda.investing.model.trading.OrderRequestAction;
+import com.lambda.investing.model.trading.RequestForQuote;
+import com.lambda.investing.model.trading.RequestForQuoteReport;
+import com.lambda.investing.model.trading.RequestForQuoteResponse;
 import org.apache.curator.shaded.com.google.common.collect.EvictingQueue;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -128,6 +131,29 @@ public abstract class AbstractBrokerTradingEngine implements TradingEngineConnec
     }
 
     public abstract void setDemoTrading();
+
+    public void notifyRequestForQuote(RequestForQuote requestForQuote) {
+        if (requestForQuote.getTimestamp() == 0) {
+            requestForQuote.setTimestamp(System.currentTimeMillis());
+        }
+        executionReportConnectorPublisher.publish(executionReportConnectorConfiguration,
+                TypeMessage.request_for_quote, TypeMessage.request_for_quote.toString(), requestForQuote);
+    }
+
+    public void notifyRequestForQuoteReport(RequestForQuoteReport requestForQuoteReport) {
+        if (requestForQuoteReport.getTimestamp() == 0) {
+            requestForQuoteReport.setTimestamp(System.currentTimeMillis());
+        }
+        executionReportConnectorPublisher.publish(executionReportConnectorConfiguration,
+                TypeMessage.request_for_quote_report, TypeMessage.request_for_quote_report.toString(),
+                requestForQuoteReport);
+    }
+
+    @Override
+    public boolean requestForQuoteResponse(RequestForQuoteResponse response) {
+        logger.warn("Request-for-quote responses are not supported by {}", getClass().getSimpleName());
+        return false;
+    }
 
     public void start() {
         //listening orderRequest
@@ -246,6 +272,10 @@ public abstract class AbstractBrokerTradingEngine implements TradingEngineConnec
             // keep pre-trade controller position state in sync
             if (preTradeController != null) {
                 preTradeController.onExecutionReport(executionReport);
+            }
+
+            if (typeMessage.equals(TypeMessage.request_for_quote_response)) {
+                requestForQuoteResponse(fromObject(content, RequestForQuoteResponse.class));
             }
         }
 

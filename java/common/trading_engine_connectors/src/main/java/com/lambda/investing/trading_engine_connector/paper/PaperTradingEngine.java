@@ -20,6 +20,7 @@ import com.lambda.investing.model.portfolio.Portfolio;
 import com.lambda.investing.model.trading.ExecutionReport;
 import com.lambda.investing.model.trading.ExecutionReportStatus;
 import com.lambda.investing.model.trading.OrderRequest;
+import com.lambda.investing.model.trading.RequestForQuoteResponse;
 import com.lambda.investing.trading_engine_connector.AbstractPaperExecutionReportConnectorPublisher;
 import com.lambda.investing.trading_engine_connector.ExecutionReportListener;
 import com.lambda.investing.trading_engine_connector.TradingEngineConnector;
@@ -81,6 +82,7 @@ public class PaperTradingEngine extends AbstractPaperExecutionReportConnectorPub
     private boolean isBacktest = false;
     private boolean isPaperTrading = false;
     private boolean rejectAllOrders = false;
+    private Map<String, RequestForQuoteResponse> requestForQuoteResponses = new ConcurrentHashMap<>();
 
     public List<Instrument> getInstrumentsList() {
         return instrumentsList;
@@ -102,6 +104,15 @@ public class PaperTradingEngine extends AbstractPaperExecutionReportConnectorPub
     @Override
     public boolean isBusy() {
         return getTradingEngineConnector().isBusy() || marketDataProviderIn.isBusy();
+    }
+
+    @Override
+    public boolean requestForQuoteResponse(RequestForQuoteResponse response) {
+        if (response == null || response.getRfqId() == null || response.getStatus() == null) {
+            return false;
+        }
+        requestForQuoteResponses.put(response.getRfqId(), response);
+        return true;
     }
 
     public PaperTradingEngine(TradingEngineConnector tradingEngineConnector, MarketDataProvider marketDataProvider,

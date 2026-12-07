@@ -12,6 +12,8 @@ import com.lambda.investing.model.market_data.Trade;
 import com.lambda.investing.model.messaging.Command;
 import com.lambda.investing.model.messaging.TypeMessage;
 import com.lambda.investing.model.trading.ExecutionReport;
+import com.lambda.investing.model.trading.RequestForQuote;
+import com.lambda.investing.model.trading.RequestForQuoteReport;
 import lombok.Getter;
 import org.apache.commons.lang3.SerializationUtils;
 import org.apache.curator.shaded.com.google.common.collect.EvictingQueue;
@@ -188,6 +190,14 @@ public class ZeroMqMarketDataConnector extends AbstractMarketDataProvider implem
 			//Command received
 			Command command = fromJsonString((String) content, Command.class);
 			notifyCommand(command);
+		}
+
+		if (typeMessage == TypeMessage.request_for_quote) {
+			notifyRequestForQuote(fromObject(content, RequestForQuote.class));
+		}
+
+		if (typeMessage == TypeMessage.request_for_quote_report) {
+			notifyRequestForQuoteReport(fromObject(content, RequestForQuoteReport.class));
 		}
 
 		if (statisticsReceived != null)

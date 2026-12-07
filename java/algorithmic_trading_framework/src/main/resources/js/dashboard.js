@@ -1379,6 +1379,28 @@ function handleMessage(msg) {
             updateCustom(msg.data);
             break;
         case 'MESSAGE':
+            if ((msg.data?.name || '').toUpperCase().includes('RFQ')) {
+                showToast(msg.data.name || 'RFQ', msg.data.body || '', 'rfq');
+            }
+            break;
+        case 'REQUEST_FOR_QUOTE':
+            showToast('Request for quote', [
+                msg.data?.rfqId,
+                msg.data?.requestForQuoteInstrument?.instrument,
+                msg.data?.quantity,
+                msg.data?.verb
+            ].filter(Boolean).join(' · '), 'rfq');
+            if ((msg.data?.name || '').toUpperCase().includes('RFQ')) {
+                showToast(msg.data.name || 'RFQ', msg.data.body || '', 'rfq');
+            }
+            break;
+        case 'REQUEST_FOR_QUOTE':
+            showToast('Request for quote', [
+                msg.data?.rfqId,
+                msg.data?.requestForQuoteInstrument?.instrument,
+                msg.data?.quantity,
+                msg.data?.verb
+            ].filter(Boolean).join(' · '), 'rfq');
             break;
         case 'TRADE':
             onTrade(msg);
@@ -3369,4 +3391,3 @@ setInterval(() => {
         window.addEventListener('resize', renderPnlChart);
     }
 })();
-

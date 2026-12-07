@@ -11,6 +11,7 @@ import com.lambda.investing.model.market_data.Trade;
 import com.lambda.investing.model.messaging.TypeMessage;
 import com.lambda.investing.model.trading.ExecutionReport;
 import com.lambda.investing.model.trading.OrderRequest;
+import com.lambda.investing.model.trading.RequestForQuote;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -44,6 +45,7 @@ public class AlgorithmNotifier {
         PARAMETERS,
         CUSTOM_COLUMN,
         MESSAGE,
+        REQUEST_FOR_QUOTE,
         ORDER_REQUEST,
         EXECUTION_REPORT
     }
@@ -66,7 +68,8 @@ public class AlgorithmNotifier {
             NotificationType.EXECUTION_REPORT,
             NotificationType.PORTFOLIO_SNAPSHOT,
             NotificationType.ORDER_REQUEST,
-            NotificationType.MESSAGE
+            NotificationType.MESSAGE,
+            NotificationType.REQUEST_FOR_QUOTE
     );
 
     private final DisruptorConnectorHelper disruptorHelper;
@@ -219,6 +222,17 @@ public class AlgorithmNotifier {
                     obs.onUpdateMessage(info, data.name, data.body);
                 }
             }
+            case REQUEST_FOR_QUOTE -> {
+                RequestForQuote requestForQuote = (RequestForQuote) wrapper.payload;
+                for (AlgorithmObserver obs : observers) {
+                    try {
+                        obs.onUpdateRequestForQuote(info, requestForQuote);
+                    } catch (Exception e) {
+                        logger.error("[{}] observer {} failed on RFQ {}", info,
+                                obs.getClass().getSimpleName(), requestForQuote.getRfqId(), e);
+                    }
+                }
+            }
             case ORDER_REQUEST -> {
                 OrderRequest orderRequest = (OrderRequest) wrapper.payload;
                 for (AlgorithmObserver obs : observers) {
@@ -344,6 +358,11 @@ public class AlgorithmNotifier {
     public void notifyObserversOnUpdateMessage(String name, String body) {
         if (!hasObservers()) return;
         publishNotification(NotificationType.MESSAGE, new MessageData(name, body));
+    }
+
+    public void notifyObserversOnRequestForQuote(RequestForQuote requestForQuote) {
+        if (!hasObservers()) return;
+        publishNotification(NotificationType.REQUEST_FOR_QUOTE, requestForQuote);
     }
 
     // ── order request ─────────────────────────────────────────────────────────

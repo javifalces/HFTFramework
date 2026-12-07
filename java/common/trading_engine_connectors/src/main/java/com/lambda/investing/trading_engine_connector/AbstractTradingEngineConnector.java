@@ -19,6 +19,8 @@ import com.lambda.investing.model.messaging.TypeMessage;
 import com.lambda.investing.model.trading.ExecutionReport;
 import com.lambda.investing.model.trading.ExecutionReportStatus;
 import com.lambda.investing.model.trading.OrderRequest;
+import com.lambda.investing.model.trading.RequestForQuote;
+import com.lambda.investing.model.trading.RequestForQuoteReport;
 import com.lambda.investing.trading_engine_connector.paper.PaperTradingEngine;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -116,6 +118,7 @@ public abstract class AbstractTradingEngineConnector implements TradingEngineCon
             logger.info("Cf ER on {}  {}@{} {} ", executionReport.getInstrument(), executionReport.getLastQuantity(),
                     executionReport.getPrice(), executionReport.getClientOrderId());
         }
+
         if (isCfTrade && cfTradesNotified.contains(executionReport.getClientOrderId())) {
             logger.info("discard update of already notified cf trade {}", executionReport.getClientOrderId());
             return;
@@ -148,6 +151,22 @@ public abstract class AbstractTradingEngineConnector implements TradingEngineCon
             cfTradesNotified.add(executionReport.getClientOrderId());
         }
 
+    }
+
+    public void notifyRequestForQuote(RequestForQuote requestForQuote) {
+        for (Map<ExecutionReportListener, String> insideMap : listenersManager.values()) {
+            for (ExecutionReportListener listener : insideMap.keySet()) {
+                listener.onRequestForQuoteFromTradingEngine(requestForQuote);
+            }
+        }
+    }
+
+    public void notifyRequestForQuoteReport(RequestForQuoteReport requestForQuoteReport) {
+        for (Map<ExecutionReportListener, String> insideMap : listenersManager.values()) {
+            for (ExecutionReportListener listener : insideMap.keySet()) {
+                listener.onRequestForQuoteReportFromTradingEngine(requestForQuoteReport);
+            }
+        }
     }
 
     public void notifyInfo(String header, Object message) {
@@ -216,6 +235,12 @@ public abstract class AbstractTradingEngineConnector implements TradingEngineCon
             ExecutionReport executionReport = fromObject(content, ExecutionReport.class);
             executionReport.setTimestampAlgoConnector(timestampReceived);
             notifyExecutionReport(executionReport);
+        }
+        if (typeMessage.equals(TypeMessage.request_for_quote)) {
+            notifyRequestForQuote(fromObject(content, RequestForQuote.class));
+        }
+        if (typeMessage.equals(TypeMessage.request_for_quote_report)) {
+            notifyRequestForQuoteReport(fromObject(content, RequestForQuoteReport.class));
         }
         if (typeMessage.equals(TypeMessage.info)) {
             //Real broker (ZeroMq) responses can't use the wire topic to carry the header: the wire
