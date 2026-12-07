@@ -49,6 +49,24 @@
                         </configuration>
                     </execution>
                     <execution>
+                        <id>generate-fix44-codecs</id>
+                        <phase>generate-sources</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <executable>${java.home}/bin/java</executable>
+                            <classpathScope>compile</classpathScope>
+                            <arguments>
+                                <argument>--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED</argument>
+                                <argument>-Dfix.codecs.parent_package=${fix.codecs.base.package}.fix44</argument>
+                                <argument>-classpath</argument>
+                                <classpath/>
+                                <argument>uk.co.real_logic.artio.dictionary.CodecGenerationTool</argument>
+                                <argument>${fix.codecs.output.dir}</argument>
+                                <argument>${project.basedir}/src/main/resources/fix/FIX44.xml</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
                         <id>generate-fix50sp2-codecs</id>
                         <phase>generate-sources</phase>
                         <goals><goal>exec</goal></goals>

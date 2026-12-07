@@ -2,6 +2,7 @@
 <beans xmlns="http://www.springframework.org/schema/beans"
        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:util="http://www.springframework.org/schema/util"
        xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd http://www.springframework.org/schema/util http://www.springframework.org/schema/util/spring-util.xsd">
+    <import resource="classpath:fix_instruments.xml"/>
     <bean class="org.springframework.context.support.PropertySourcesPlaceholderConfigurer">
         <property name="ignoreResourceNotFound" value="true"/>
         <property name="locations">
@@ -25,25 +26,29 @@
         <property name="account" value="${fix.account}"/>
         <property name="heartbeatSeconds" value="${fix.heartbeatSeconds}"/>
         <property name="resetSeqNumOnLogon" value="${fix.resetSeqNumOnLogon}"/>
+        <property name="logonTimeoutMs" value="${fix.logonTimeoutMs}"/>
+        <property name="reconnectMs" value="${fix.reconnectMs}"/>
+        <property name="handlInst" value="${fix.handlInst}"/>
+        <property name="limitTimeInForce" value="${fix.limitTimeInForce}"/>
+        <property name="sendSecurityExchange" value="${fix.sendSecurityExchange}"/>
+        <property name="securityIdSource" value="${fix.securityIdSource}"/>
         <property name="marketDataDepth" value="${fix.marketDataDepth}"/>
         <property name="marketDataIncremental" value="${fix.marketDataIncremental}"/>
         <property name="marketDataSubscribeTrades" value="${fix.marketDataSubscribeTrades}"/>
         <property name="logDir" value="${fix.logDir}"/>
+        <property name="aeronDir" value="${fix.aeronDir}"/>
+        <property name="libraryAeronChannel" value="${fix.libraryAeronChannel}"/>
+        <property name="archiveControlChannel" value="${fix.archiveControlChannel}"/>
+        <property name="archiveControlResponseChannel" value="${fix.archiveControlResponseChannel}"/>
+        <property name="archiveReplicationChannel" value="${fix.archiveReplicationChannel}"/>
+        <property name="deleteLogDirOnStart" value="${fix.deleteLogDirOnStart}"/>
+        <property name="embeddedMediaDriver" value="${fix.embeddedMediaDriver}"/>
     </bean>
 
     <bean id="fixBrokerConnector" class="com.lambda.investing.fix.FixBrokerConnector"
           factory-method="getInstance" destroy-method="stop">
         <constructor-arg ref="fixConnectionConfiguration"/>
     </bean>
-
-    <bean id="fixInstrument" class="com.lambda.investing.model.asset.Instrument">
-        <property name="symbol" value="${fix.instrument.symbol}"/>
-        <property name="market" value="${fix.instrument.market}"/>
-        <property name="isin" value="${fix.instrument.isin}"/>
-    </bean>
-    <util:list id="fixInstruments" value-type="com.lambda.investing.model.asset.Instrument">
-        <ref bean="fixInstrument"/>
-    </util:list>
 
     <bean id="fixMarketDataConfiguration" class="com.lambda.investing.connector.zero_mq.ZeroMqConfiguration">
         <property name="port" value="${fix.marketdata.port}"/>
@@ -60,7 +65,7 @@
         <constructor-arg index="1" ref="fixMarketDataPublisher"/>
         <constructor-arg index="2" ref="fixBrokerConnector"/>
         <constructor-arg index="3" ref="fixConnectionConfiguration"/>
-        <constructor-arg index="4" ref="fixInstruments"/>
+        <constructor-arg index="4" ref="fix_instruments"/>
     </bean>
 
     <bean id="fixOrderRequestConfiguration" class="com.lambda.investing.connector.zero_mq.ZeroMqConfiguration">

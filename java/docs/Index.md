@@ -33,6 +33,11 @@ Grafana dashboards for real-time observability: application logs, JVM performanc
 algorithm trades & execution, portfolio PnL, and throughput statistics. Includes setup notes for Loki, Prometheus,
 and dashboard import.
 
+### [FIX Connector](FIX_CONNECTOR_DOCUMENTATION.md)
+
+Build, configure, and run the standalone Artio FIX engine, including protocol selection, ZeroMQ
+port configuration, and venue-specific extension points.
+
 ## How to Use This Documentation
 
 These documents provide multi-layered insights that support:
@@ -46,5 +51,4 @@ These documents provide multi-layered insights that support:
 
 Each document contains implementation details, theoretical foundations, and practical examples that can inform deep
 reasoning about the system's behavior under different market conditions.
-
 
