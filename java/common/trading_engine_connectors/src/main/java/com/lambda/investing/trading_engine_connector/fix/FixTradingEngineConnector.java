@@ -1,0 +1,312 @@
+package com.lambda.investing.trading_engine_connector.fix;
+
+import com.lambda.investing.connector.ConnectorConfiguration;
+import com.lambda.investing.connector.ConnectorProvider;
+import com.lambda.investing.connector.ConnectorPublisher;
+import com.lambda.investing.fix.FixApplicationListener;
+import com.lambda.investing.fix.FixBrokerConnector;
+import com.lambda.investing.fix.FixConnectionConfiguration;
+import com.lambda.investing.fix.FixInstrumentMapper;
+import com.lambda.investing.fix.FixTagReader;
+import com.lambda.investing.fix.FixTags;
+import com.lambda.investing.fix.adapter.FixOrderParameters;
+import com.lambda.investing.model.asset.Instrument;
+import com.lambda.investing.model.trading.ExecutionReport;
+import com.lambda.investing.model.trading.ExecutionReportStatus;
+import com.lambda.investing.model.trading.OrderRequest;
+import com.lambda.investing.model.trading.OrderRequestAction;
+import com.lambda.investing.model.trading.OrderType;
+import com.lambda.investing.model.trading.Verb;
+import io.aeron.logbuffer.ControlledFragmentHandler.Action;
+import org.agrona.DirectBuffer;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+public class FixTradingEngineConnector extends AbstractBrokerTradingEngine implements FixApplicationListener {
+    private final Logger logger = LogManager.getLogger(FixTradingEngineConnector.class);
+    private final FixBrokerConnector brokerConnector;
+    private final FixConnectionConfiguration configuration;
+    private final FixInstrumentMapper instrumentMapper;
+    private final FixOrderParameters parameters = new FixOrderParameters();
+    private final Map<String, OrderRequest> requestsByClientOrderId = new ConcurrentHashMap<>();
+    private final Map<String, Double> cumulativeQuantityByClientOrderId = new ConcurrentHashMap<>();
+    private final Map<String, String> orderIdsByClientOrderId = new ConcurrentHashMap<>();
+    private final FixTagReader reader = new FixTagReader();
+
+    public FixTradingEngineConnector(ConnectorConfiguration orderRequestConnectorConfiguration,
+                                     ConnectorProvider orderRequestConnectorProvider,
+                                     ConnectorConfiguration executionReportConnectorConfiguration,
+                                     ConnectorPublisher executionReportConnectorPublisher,
+                                     FixBrokerConnector brokerConnector) {
+        super(orderRequestConnectorConfiguration, orderRequestConnectorProvider, executionReportConnectorConfiguration,
+                executionReportConnectorPublisher);
+        this.brokerConnector = brokerConnector;
+        this.configuration = brokerConnector.getConfiguration();
+        this.instrumentMapper = new FixInstrumentMapper(configuration);
+    }
+
+    @Override
+    public void start() {
+        super.start();
+        brokerConnector.register(this);
+        brokerConnector.start();
+    }
+
+    public void stop() {
+        brokerConnector.deregister(this);
+    }
+
+    @Override
+    public void setDemoTrading() {
+        logger.warn("FIX demo or production environment is selected by the configured host and port");
+    }
+
+    @Override
+    public boolean orderRequest(OrderRequest request) {
+        if (request == null || request.getOrderRequestAction() == null) {
+            return reject(request, "OrderRequestAction is missing");
+        }
+        Instrument instrument = Instrument.getInstrument(request.getInstrument());
+        if (instrument == null) {
+            return reject(request, "Unknown instrument " + request.getInstrument());
+        }
+        OrderRequest original = null;
+        if (request.getOrderRequestAction() != OrderRequestAction.Send) {
+            original = requestsByClientOrderId.get(request.getOrigClientOrderId());
+            if (original == null) {
+                return reject(request, String.format(REJECT_ORIG_NOT_FOUND_FORMAT,
+                        request.getOrigClientOrderId(), request.getOrderRequestAction(), request.getInstrument()));
+            }
+        }
+        String invalidReason;
+        long result;
+        synchronized (parameters) {
+            invalidReason = fillParameters(parameters, request, original, instrument);
+            if (invalidReason != null) {
+                result = FixBrokerConnector.SEND_ERROR;
+            } else {
+                requestsByClientOrderId.put(request.getClientOrderId(), request);
+                switch (request.getOrderRequestAction()) {
+                    case Send:
+                        result = brokerConnector.sendNewOrderSingle(parameters);
+                        break;
+                    case Modify:
+                        result = brokerConnector.sendOrderCancelReplaceRequest(parameters);
+                        break;
+                    case Cancel:
+                        result = brokerConnector.sendOrderCancelRequest(parameters);
+                        break;
+                    default:
+                        invalidReason = "Unsupported order action " + request.getOrderRequestAction();
+                        result = FixBrokerConnector.SEND_ERROR;
+                }
+            }
+        }
+        if (result < 0) {
+            requestsByClientOrderId.remove(request.getClientOrderId());
+            if (invalidReason == null) {
+                invalidReason = result == FixBrokerConnector.NOT_CONNECTED
+                        ? "FIX session is not logged on" : "FIX send failed with code " + result;
+            }
+            return reject(request, invalidReason);
+        }
+        return true;
+    }
+
+    private String fillParameters(FixOrderParameters output, OrderRequest request, OrderRequest original,
+                                  Instrument instrument) {
+        output.reset();
+        instrumentMapper.fill(output, instrument);
+        output.clOrdId = request.getClientOrderId();
+        output.origClOrdId = request.getOrigClientOrderId();
+        output.orderId = orderIdsByClientOrderId.get(request.getOrigClientOrderId());
+        output.account = configuration.getAccount();
+        output.text = request.getFreeText();
+        output.handlInst = configuration.getHandlInst();
+        output.transactTimeMs = request.getTimestampCreation();
+
+        Verb verb = request.getVerb() == null && original != null ? original.getVerb() : request.getVerb();
+        if (verb == Verb.Buy) {
+            output.side = '1';
+        } else if (verb == Verb.Sell) {
+            output.side = '2';
+        } else {
+            return "FIX orders require Buy or Sell";
+        }
+
+        OrderType type = request.getOrderType() == null && original != null
+                ? original.getOrderType() : request.getOrderType();
+        if (type == OrderType.Market) {
+            output.ordType = '1';
+        } else if (type == OrderType.Limit || type == OrderType.InmediateOrCancel) {
+            output.ordType = '2';
+            output.timeInForce = type == OrderType.InmediateOrCancel ? '3' : configuration.getLimitTimeInForce();
+        } else if (type == OrderType.Stop) {
+            output.ordType = '3';
+        } else {
+            return "Unsupported FIX order type " + type;
+        }
+
+        output.quantity = request.getQuantity() > 0 ? request.getQuantity()
+                : original == null ? request.getQuantity() : original.getQuantity();
+        if (!Double.isFinite(output.quantity) || output.quantity <= 0) {
+            return "FIX order quantity must be positive";
+        }
+        double requestPrice = request.getPrice();
+        output.price = requestPrice != OrderRequest.NOT_SET_PRICE_VALUE && Double.isFinite(requestPrice)
+                ? requestPrice : original == null ? Double.NaN : original.getPrice();
+        if ((output.ordType == '2' || output.ordType == '3') && !Double.isFinite(output.price)) {
+            return "FIX limit and stop orders require a price";
+        }
+        if (output.ordType == '3') {
+            output.stopPx = output.price;
+        }
+        return null;
+    }
+
+    private boolean reject(OrderRequest request, String reason) {
+        if (request != null) {
+            logger.warn("Rejecting FIX order {}: {}", request.getClientOrderId(), reason);
+            notifyExecutionReport(createRejectionExecutionReport(request, reason));
+        }
+        return false;
+    }
+
+    @Override
+    public void onLogon(FixBrokerConnector connector) {
+        logger.info("FIX trading session logged on ({})", connector.getFixVersion());
+    }
+
+    @Override
+    public void onDisconnect(FixBrokerConnector connector) {
+        logger.warn("FIX trading session disconnected; venue order state is retained");
+    }
+
+    @Override
+    public void onMessage(FixBrokerConnector connector, long messageType, DirectBuffer buffer, int offset,
+                          int length, long timestamp) {
+        reader.wrap(buffer, offset, length);
+        if (messageType == FixBrokerConnector.EXECUTION_REPORT) {
+            onExecutionReport(timestamp);
+        } else if (messageType == FixBrokerConnector.ORDER_CANCEL_REJECT
+                || messageType == FixBrokerConnector.BUSINESS_MESSAGE_REJECT) {
+            onRejectedMessage(messageType);
+        }
+    }
+
+    private void onExecutionReport(long timestamp) {
+        String clientOrderId = reader.getString(FixTags.CL_ORD_ID);
+        String originalClientOrderId = reader.getString(FixTags.ORIG_CL_ORD_ID);
+        OrderRequest request = requestsByClientOrderId.get(clientOrderId);
+        if (request == null && originalClientOrderId != null) {
+            request = requestsByClientOrderId.get(originalClientOrderId);
+        }
+        if (request == null) {
+            logger.warn("Ignoring FIX execution report for unknown ClOrdID {}", clientOrderId);
+            return;
+        }
+
+        char execType = reader.getChar(FixTags.EXEC_TYPE);
+        char orderStatus = reader.getChar(FixTags.ORD_STATUS);
+        double leavesQty = reader.getDouble(FixTags.LEAVES_QTY);
+        ExecutionReportStatus status = status(execType, orderStatus, leavesQty);
+        if (status == null) {
+            return;
+        }
+        ExecutionReport report = new ExecutionReport(request);
+        report.setClientOrderId(clientOrderId == null ? request.getClientOrderId() : clientOrderId);
+        report.setOrigClientOrderId(originalClientOrderId);
+        report.setExecutionReportStatus(status);
+        report.setInstrument(request.getInstrument());
+        report.setVerb(request.getVerb());
+        report.setQuantity(valueOr(reader.getDouble(FixTags.ORDER_QTY), request.getQuantity()));
+        double lastQuantity = reader.getDouble(FixTags.LAST_QTY);
+        report.setLastQuantity(Double.isFinite(lastQuantity) ? lastQuantity : 0);
+        double cumulative = reader.getDouble(FixTags.CUM_QTY);
+        if (!Double.isFinite(cumulative)) {
+            cumulative = cumulativeQuantityByClientOrderId.getOrDefault(report.getClientOrderId(), 0.0)
+                    + report.getLastQuantity();
+        }
+        report.setQuantityFill(cumulative);
+        cumulativeQuantityByClientOrderId.put(report.getClientOrderId(), cumulative);
+        report.setPrice(valueOr(reader.getDouble(FixTags.LAST_PX),
+                valueOr(reader.getDouble(FixTags.AVG_PX), request.getPrice())));
+        report.setRejectReason(reader.getString(FixTags.TEXT));
+        report.setTimestampCreation(timestamp > 0 ? timestamp : System.currentTimeMillis());
+        String orderId = reader.getString(FixTags.ORDER_ID);
+        if (orderId != null) {
+            orderIdsByClientOrderId.put(report.getClientOrderId(), orderId);
+        }
+        notifyExecutionReport(report);
+        if (status == ExecutionReportStatus.CompletelyFilled || status == ExecutionReportStatus.Cancelled
+                || status == ExecutionReportStatus.Rejected || status == ExecutionReportStatus.CancelRejected) {
+            cleanup(report.getClientOrderId(), originalClientOrderId);
+        }
+    }
+
+    private void onRejectedMessage(long messageType) {
+        String clientOrderId = reader.getString(FixTags.CL_ORD_ID);
+        if (clientOrderId == null) {
+            clientOrderId = reader.getString(FixTags.BUSINESS_REJECT_REF_ID);
+        }
+        String originalClientOrderId = reader.getString(FixTags.ORIG_CL_ORD_ID);
+        OrderRequest request = requestsByClientOrderId.get(clientOrderId);
+        if (request == null && originalClientOrderId != null) {
+            request = requestsByClientOrderId.get(originalClientOrderId);
+        }
+        if (request == null) {
+            logger.warn("Ignoring uncorrelated FIX rejection message {}", messageType);
+            return;
+        }
+        ExecutionReport report = createRejectionExecutionReport(request, reader.getString(FixTags.TEXT));
+        if (messageType == FixBrokerConnector.ORDER_CANCEL_REJECT) {
+            report.setExecutionReportStatus(ExecutionReportStatus.CancelRejected);
+        }
+        notifyExecutionReport(report);
+        cleanup(clientOrderId, originalClientOrderId);
+    }
+
+    private void cleanup(String clientOrderId, String originalClientOrderId) {
+        if (clientOrderId != null) {
+            requestsByClientOrderId.remove(clientOrderId);
+            cumulativeQuantityByClientOrderId.remove(clientOrderId);
+            orderIdsByClientOrderId.remove(clientOrderId);
+        }
+        if (originalClientOrderId != null) {
+            requestsByClientOrderId.remove(originalClientOrderId);
+            cumulativeQuantityByClientOrderId.remove(originalClientOrderId);
+            orderIdsByClientOrderId.remove(originalClientOrderId);
+        }
+    }
+
+    private static double valueOr(double value, double fallback) {
+        return Double.isFinite(value) ? value : fallback;
+    }
+
+    public static ExecutionReportStatus status(char execType, char orderStatus, double leavesQty) {
+        char code = execType != 0 ? execType : orderStatus;
+        switch (code) {
+            case '0':
+            case '5':
+            case 'A':
+                return ExecutionReportStatus.Active;
+            case '1':
+                return ExecutionReportStatus.PartialFilled;
+            case '2':
+                return ExecutionReportStatus.CompletelyFilled;
+            case '4':
+            case 'C':
+                return ExecutionReportStatus.Cancelled;
+            case '8':
+                return ExecutionReportStatus.Rejected;
+            case '6':
+            case 'E':
+                return leavesQty > 0 ? ExecutionReportStatus.Active : ExecutionReportStatus.Cancelled;
+            default:
+                return null;
+        }
+    }
+}
