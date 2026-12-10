@@ -1729,6 +1729,58 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
         return true;
     }
 
+    @Override
+    public boolean onRequestForQuote(RequestForQuote requestForQuote) {
+        if (requestForQuote == null) {
+            return false;
+        }
+        RequestForQuoteInstrument requestInstrument = requestForQuote.getRequestForQuoteInstrument();
+        if (requestInstrument != null && requestInstrument.getInstrument() != null
+                && !isMyInstrument(requestInstrument.getInstrument())) {
+            return false;
+        }
+        if (requestForQuote.getTimestamp() != 0 && isBacktest) {
+            timeService.setCurrentTimestamp(requestForQuote.getTimestamp());
+        }
+        addStatistics(RECEIVE_STATS + " request_for_quote." + requestForQuote.getRfqId());
+        algorithmNotifier.notifyObserversOnRequestForQuote(requestForQuote);
+        return true;
+    }
+
+    @Override
+    public boolean onRequestForQuoteResponse(RequestForQuoteReport requestForQuoteReport) {
+        if (requestForQuoteReport == null) {
+            return false;
+        }
+        if (requestForQuoteReport.getInstrument() != null
+                && !isMyInstrument(requestForQuoteReport.getInstrument())) {
+            return false;
+        }
+        if (requestForQuoteReport.getTimestamp() != 0 && isBacktest) {
+            timeService.setCurrentTimestamp(requestForQuoteReport.getTimestamp());
+        }
+        addStatistics(RECEIVE_STATS + " request_for_quote_report." + requestForQuoteReport.getRfqId());
+        algorithmNotifier.notifyObserversOnRequestForQuoteResponse(requestForQuoteReport);
+        return true;
+    }
+
+    public boolean respondToRequestForQuote(RequestForQuote requestForQuote, RequestForQuoteResponse.Status status,
+                                            boolean autoReply, double price, String message) {
+        if (requestForQuote == null || requestForQuote.getRfqId() == null
+                || requestForQuote.getRfqId().isBlank() || status == null) {
+            return false;
+        }
+        RequestForQuoteInstrument requestInstrument = requestForQuote.getRequestForQuoteInstrument();
+        String instrument = requestInstrument == null ? null : requestInstrument.getInstrument();
+        RequestForQuoteResponse response = new RequestForQuoteResponse(requestForQuote.getRfqId(), instrument,
+                algorithmInfo, status, autoReply, price, message, getCurrentTimestamp());
+        boolean sent = algorithmConnectorConfiguration.getTradingEngineConnector().requestForQuoteResponse(response);
+        algorithmNotifier.notifyObserversOnRequestForQuoteResponse(response);
+        algorithmNotifier.notifyObserversOnUpdateMessage("RFQ " + status,
+                requestForQuote.getRfqId() + (message == null || message.isBlank() ? "" : ": " + message));
+        return sent;
+    }
+
     private boolean isMyLastTrade(Trade trade) {
         for (ExecutionReport executionReport : erTradesProcessed) {
             //first is the last one

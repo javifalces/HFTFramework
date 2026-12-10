@@ -6,6 +6,8 @@ import com.lambda.investing.Statistics;
 import com.lambda.investing.model.market_data.Depth;
 import com.lambda.investing.model.market_data.Trade;
 import com.lambda.investing.model.messaging.Command;
+import com.lambda.investing.model.trading.RequestForQuote;
+import com.lambda.investing.model.trading.RequestForQuoteReport;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -113,6 +115,18 @@ public abstract class AbstractMarketDataProvider implements MarketDataProvider {
             marketDataListener.onCommandUpdate(command);
         }
 
+    }
+
+    public void notifyRequestForQuote(RequestForQuote requestForQuote) {
+        for (MarketDataListener listener : listenersManager.keySet()) {
+            listener.onRequestForQuote(requestForQuote);
+        }
+    }
+
+    public void notifyRequestForQuoteReport(RequestForQuoteReport requestForQuoteReport) {
+        for (MarketDataListener listener : listenersManager.keySet()) {
+            listener.onRequestForQuoteResponse(requestForQuoteReport);
+        }
     }
 
 

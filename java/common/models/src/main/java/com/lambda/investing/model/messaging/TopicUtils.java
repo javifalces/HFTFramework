@@ -27,6 +27,15 @@ public class TopicUtils {
 		if (typeOfMessage.equalsIgnoreCase(TypeMessage.order_request.name())) {
 			return TypeMessage.order_request;
 		}
+		if (typeOfMessage.equalsIgnoreCase(TypeMessage.request_for_quote.name())) {
+			return TypeMessage.request_for_quote;
+		}
+		if (typeOfMessage.equalsIgnoreCase(TypeMessage.request_for_quote_report.name())) {
+			return TypeMessage.request_for_quote_report;
+		}
+		if (typeOfMessage.equalsIgnoreCase(TypeMessage.request_for_quote_response.name())) {
+			return TypeMessage.request_for_quote_response;
+		}
 
 		if (typeOfMessage.equalsIgnoreCase(TypeMessage.command.name())) {
 			return TypeMessage.command;

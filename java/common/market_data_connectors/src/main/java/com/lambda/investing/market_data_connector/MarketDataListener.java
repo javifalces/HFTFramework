@@ -4,8 +4,9 @@ import com.lambda.investing.model.market_data.Depth;
 import com.lambda.investing.model.market_data.Trade;
 import com.lambda.investing.model.messaging.Command;
 import com.lambda.investing.model.trading.ExecutionReport;
+import com.lambda.investing.model.trading.RequestForQuoteListener;
 
-public interface MarketDataListener {
+public interface MarketDataListener extends RequestForQuoteListener {
 
     boolean onDepthUpdate(Depth depth);
 

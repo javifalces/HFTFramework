@@ -106,6 +106,17 @@ Multiple algorithms example:
 4. Simulated execution is applied and execution reports returned
 5. P&L and positions are tracked throughout the simulation
 
+Optional RFQ events can be replayed alongside parquet market data as JSON Lines files:
+
+- `type=request_for_quote/instrument=<instrument>/date=YYYYMMDD/data.jsonl`
+- `type=request_for_quote_report/instrument=<instrument>/date=YYYYMMDD/data.jsonl`
+
+Each line is a serialized `RequestForQuote` or `RequestForQuoteReport`, respectively. The `timestamp`
+field controls event ordering; missing RFQ files are ignored. Reports use `Done`, `Covered`, or
+`TradedAway` as their outcome. An algorithm can answer an incoming RFQ with
+`respondToRequestForQuote(request, status, autoReply, price, message)`. RFQ arrivals and replies are
+also surfaced as Web UI notifications.
+
 ### Termination
 
 1. When `endDate` is reached, backtest is marked as complete

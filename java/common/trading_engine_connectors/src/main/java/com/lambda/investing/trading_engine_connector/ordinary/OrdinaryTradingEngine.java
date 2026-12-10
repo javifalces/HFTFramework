@@ -15,6 +15,9 @@ import com.lambda.investing.model.candle.CandleType;
 import com.lambda.investing.model.messaging.TypeMessage;
 import com.lambda.investing.model.trading.ExecutionReport;
 import com.lambda.investing.model.trading.OrderRequest;
+import com.lambda.investing.model.trading.RequestForQuoteResponse;
+import com.lambda.investing.model.trading.RequestForQuote;
+import com.lambda.investing.model.trading.RequestForQuoteReport;
 import com.lambda.investing.trading_engine_connector.ExecutionReportListener;
 import com.lambda.investing.trading_engine_connector.TradingEngineConnector;
 import com.lambda.investing.trading_engine_connector.paper.PaperTradingEngine;
@@ -140,6 +143,11 @@ public class OrdinaryTradingEngine implements TradingEngineConnector, ConnectorL
     }
 
     @Override
+    public boolean requestForQuoteResponse(RequestForQuoteResponse response) {
+        return paperTradingEngineConnector.requestForQuoteResponse(response);
+    }
+
+    @Override
     public void requestInfo(String info) {
         if (this.threadsSendOrderRequest == 0) {
             paperTradingEngineConnector.requestInfo(info);
@@ -225,6 +233,24 @@ public class OrdinaryTradingEngine implements TradingEngineConnector, ConnectorL
             ExecutionReport executionReport = fromObject(content, ExecutionReport.class);
             executionReport.setTimestampAlgoConnector(System.currentTimeMillis());
             notifyExecutionReport(executionReport);
+        }
+
+        if (typeMessage.equals(TypeMessage.request_for_quote)) {
+            RequestForQuote requestForQuote = fromObject(content, RequestForQuote.class);
+            for (Map<ExecutionReportListener, String> insideMap : listenersManager.values()) {
+                for (ExecutionReportListener listener : insideMap.keySet()) {
+                    listener.onRequestForQuote(requestForQuote);
+                }
+            }
+        }
+
+        if (typeMessage.equals(TypeMessage.request_for_quote_report)) {
+            RequestForQuoteReport requestForQuoteReport = fromObject(content, RequestForQuoteReport.class);
+            for (Map<ExecutionReportListener, String> insideMap : listenersManager.values()) {
+                for (ExecutionReportListener listener : insideMap.keySet()) {
+                    listener.onRequestForQuoteResponse(requestForQuoteReport);
+                }
+            }
         }
 
         if (typeMessage.equals(TypeMessage.info)) {

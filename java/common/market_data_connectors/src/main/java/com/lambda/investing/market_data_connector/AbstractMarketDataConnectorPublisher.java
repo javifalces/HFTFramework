@@ -11,6 +11,8 @@ import com.lambda.investing.model.market_data.Depth;
 import com.lambda.investing.model.market_data.Trade;
 import com.lambda.investing.model.messaging.Command;
 import com.lambda.investing.model.messaging.TypeMessage;
+import com.lambda.investing.model.trading.RequestForQuote;
+import com.lambda.investing.model.trading.RequestForQuoteReport;
 import lombok.Setter;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -251,6 +253,31 @@ public abstract class AbstractMarketDataConnectorPublisher implements MarketData
             trade.delete();//return to the pool
         }
         // when isDisruptor, delete() is called by DisruptorConnectorPublisherProvider.onEvent after processing
+    }
+
+    @Override
+    public void notifyRequestForQuote(String topic, RequestForQuote requestForQuote) {
+        if (requestForQuote.getTimestamp() == 0) {
+            requestForQuote.setTimestamp(System.currentTimeMillis());
+        }
+        topic = topic + "." + TypeMessage.request_for_quote.name();
+        connectorPublisher.publish(connectorConfiguration, TypeMessage.request_for_quote, topic, requestForQuote);
+        if (statistics != null) {
+            statistics.addStatistics(topic);
+        }
+    }
+
+    @Override
+    public void notifyRequestForQuoteReport(String topic, RequestForQuoteReport requestForQuoteReport) {
+        if (requestForQuoteReport.getTimestamp() == 0) {
+            requestForQuoteReport.setTimestamp(System.currentTimeMillis());
+        }
+        topic = topic + "." + TypeMessage.request_for_quote_report.name();
+        connectorPublisher.publish(connectorConfiguration, TypeMessage.request_for_quote_report, topic,
+                requestForQuoteReport);
+        if (statistics != null) {
+            statistics.addStatistics(topic);
+        }
     }
 
     public synchronized void notifyCommand(String topic, Command command) {

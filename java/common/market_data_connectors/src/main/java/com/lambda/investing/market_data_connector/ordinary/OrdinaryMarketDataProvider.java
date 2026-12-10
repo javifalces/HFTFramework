@@ -11,6 +11,8 @@ import com.lambda.investing.model.market_data.Depth;
 import com.lambda.investing.model.market_data.Trade;
 import com.lambda.investing.model.messaging.Command;
 import com.lambda.investing.model.messaging.TypeMessage;
+import com.lambda.investing.model.trading.RequestForQuote;
+import com.lambda.investing.model.trading.RequestForQuoteReport;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -62,6 +64,10 @@ import static com.lambda.investing.model.Util.fromObject;
 			Command command = fromJsonString((String) content, Command.class);
 			notifyCommand(command);
 			//All is set => start backtest
+		} else if (typeMessage.equals(TypeMessage.request_for_quote)) {
+			notifyRequestForQuote(fromObject(content, RequestForQuote.class));
+		} else if (typeMessage.equals(TypeMessage.request_for_quote_report)) {
+			notifyRequestForQuoteReport(fromObject(content, RequestForQuoteReport.class));
 		}
 
 	}
