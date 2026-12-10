@@ -13,6 +13,7 @@ import com.lambda.investing.model.trading.ExecutionReport;
 import com.lambda.investing.model.trading.ExecutionReportStatus;
 import com.lambda.investing.model.trading.OrderRequest;
 import com.lambda.investing.model.trading.RequestForQuote;
+import com.lambda.investing.model.trading.RequestForQuoteReport;
 import com.lambda.investing.model.trading.RequestForQuoteResponse;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
