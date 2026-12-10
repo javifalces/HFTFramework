@@ -29,6 +29,7 @@ Maven multi-module build. Toolchain: **Java 17**, Maven. Root reactor is `java/p
     - `connectors` — transport abstractions, notably the **ZeroMQ** connector used to decouple
       algorithms from market engines across processes.
     - `data_manager` — market data persistence/replay; Parquet-based tick data IO.
+    - `fix_codecs` — Artio-generated codecs for supported FIX protocol dictionaries.
     - `broker_connector_instances` — concrete broker integrations, including the Metatrader 5 EA
       gateway (`metatrader_ea/`, MQL5).
     - `market_data_connectors` — `MarketDataProvider` implementations (depth/trade feeds).
@@ -58,7 +59,7 @@ Maven multi-module build. Toolchain: **Java 17**, Maven. Root reactor is `java/p
     - `Backtest` → `Backtest.jar` (run a backtest from a JSON config; env `LAMBDA_JAR_PATH`).
     - `AlgoTradingZeroMq` → `AlgoTradingZeroMq.jar` (live/paper trading over ZeroMQ; env
       `LAMBDA_ZEROMQ_JAR_PATH`).
-    - `XChangeEngine`, `MetatraderEngine`, `InteractiveBrokersEngine` — market engines that bridge
+    - `XChangeEngine`, `MetatraderEngine`, `InteractiveBrokersEngine`, `FixEngine` — market engines that bridge
       a venue to the framework; configured via `src/main/resources/application.properties`
       (ZeroMQ ports). They translate venue messages to framework messages and persist data.
     - `PrivateTradingExecutables` — wrappers (`CoreBacktest`, `CoreAlgoTradingZeroMq`) showing how
@@ -92,6 +93,7 @@ Maven multi-module build. Toolchain: **Java 17**, Maven. Root reactor is `java/p
 - A new Java strategy requires both: a class extending `Algorithm` (or a market-making base) and
   registration in `TradingAlgorithmsProvider`.
 - Shared dependency versions and the Java target version live in `java/parent_pom/pom.xml`.
-- Further design docs: `java/docs/Index.md` (entry point), `ALGORITHM_DOCUMENTATION.md`,
+- Further design docs: `java/docs/Index.md` (entry point), `FIX_CONNECTOR_DOCUMENTATION.md`,
+  `ALGORITHM_DOCUMENTATION.md`,
   `BACKTEST_DOCUMENTATION.md`, `MARKET_MAKING_ALGORITHMS_DOCUMENTATION.md`,
   `MONITORING_DOCUMENTATION.md`, and `docs/web-ui.md` for the Web Monitoring UI.

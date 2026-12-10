@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>executables</artifactId>
+        <groupId>io.github.javifalces</groupId>
+        <version>1.0.11-SNAPSHOT</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+    <name>${project.groupId}:${project.artifactId}</name>
+    <description>FIX engine for HFTFramework</description>
+    <url>https://github.com/javifalces/HFTFramework</url>
+    <artifactId>FixEngine</artifactId>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.github.javifalces</groupId>
+            <artifactId>trading_engine_connectors</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.javifalces</groupId>
+            <artifactId>market_data_connectors</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.javifalces</groupId>
+            <artifactId>broker_connector_instances</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>${project.artifactId}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>make-my-jar-with-dependencies</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <mainClass>com.lambda.investing.App</mainClass>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <Add-Exports>java.base/jdk.internal.misc</Add-Exports>
+                            <Add-Opens>java.base/jdk.internal.misc java.base/sun.nio.ch</Add-Opens>
+                        </manifestEntries>
+                    </archive>
+                    <excludes>
+                        <exclude>**/application.properties</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

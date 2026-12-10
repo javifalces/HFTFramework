@@ -31,6 +31,15 @@
             <artifactId>connectors</artifactId>
         </dependency>
 
+        <dependency>
+            <groupId>io.github.javifalces</groupId>
+            <artifactId>fix_codecs</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>uk.co.real-logic</groupId>
+            <artifactId>artio-core</artifactId>
+        </dependency>
+
 
         <!--binance api -->
         <dependency>
@@ -230,6 +239,13 @@
             <!--Adding to create package function-->
             <plugin>
                 <artifactId>maven-assembly-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-Xmx1024m --add-exports=java.base/jdk.internal.misc=ALL-UNNAMED --add-opens=java.base/jdk.internal.misc=ALL-UNNAMED</argLine>
+                </configuration>
             </plugin>
         </plugins>
     </build>

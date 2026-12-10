@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:util="http://www.springframework.org/schema/util"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd http://www.springframework.org/schema/util http://www.springframework.org/schema/util/spring-util.xsd">
+    <import resource="classpath:fix_instruments.xml"/>
+    <bean class="org.springframework.context.support.PropertySourcesPlaceholderConfigurer">
+        <property name="ignoreResourceNotFound" value="true"/>
+        <property name="locations">
+            <list>
+                <value>classpath:fix-defaults.properties</value>
+                <value>file:application.properties</value>
+            </list>
+        </property>
+    </bean>
+
+    <bean id="fixConnectionConfiguration" class="com.lambda.investing.fix.FixConnectionConfiguration">
+        <property name="version" value="${fix.version}"/>
+        <property name="host" value="${fix.host}"/>
+        <property name="port" value="${fix.port}"/>
+        <property name="senderCompId" value="${fix.senderCompId}"/>
+        <property name="targetCompId" value="${fix.targetCompId}"/>
+        <property name="senderSubId" value="${fix.senderSubId}"/>
+        <property name="targetSubId" value="${fix.targetSubId}"/>
+        <property name="username" value="${fix.username}"/>
+        <property name="password" value="${fix.password}"/>
+        <property name="account" value="${fix.account}"/>
+        <property name="heartbeatSeconds" value="${fix.heartbeatSeconds}"/>
+        <property name="resetSeqNumOnLogon" value="${fix.resetSeqNumOnLogon}"/>
+        <property name="logonTimeoutMs" value="${fix.logonTimeoutMs}"/>
+        <property name="reconnectMs" value="${fix.reconnectMs}"/>
+        <property name="handlInst" value="${fix.handlInst}"/>
+        <property name="limitTimeInForce" value="${fix.limitTimeInForce}"/>
+        <property name="sendSecurityExchange" value="${fix.sendSecurityExchange}"/>
+        <property name="securityIdSource" value="${fix.securityIdSource}"/>
+        <property name="marketDataDepth" value="${fix.marketDataDepth}"/>
+        <property name="marketDataIncremental" value="${fix.marketDataIncremental}"/>
+        <property name="marketDataSubscribeTrades" value="${fix.marketDataSubscribeTrades}"/>
+        <property name="logDir" value="${fix.logDir}"/>
+        <property name="aeronDir" value="${fix.aeronDir}"/>
+        <property name="libraryAeronChannel" value="${fix.libraryAeronChannel}"/>
+        <property name="archiveControlChannel" value="${fix.archiveControlChannel}"/>
+        <property name="archiveControlResponseChannel" value="${fix.archiveControlResponseChannel}"/>
+        <property name="archiveReplicationChannel" value="${fix.archiveReplicationChannel}"/>
+        <property name="deleteLogDirOnStart" value="${fix.deleteLogDirOnStart}"/>
+        <property name="embeddedMediaDriver" value="${fix.embeddedMediaDriver}"/>
+    </bean>
+
+    <bean id="fixBrokerConnector" class="com.lambda.investing.fix.FixBrokerConnector"
+          factory-method="getInstance" destroy-method="stop">
+        <constructor-arg ref="fixConnectionConfiguration"/>
+    </bean>
+
+    <bean id="fixMarketDataConfiguration" class="com.lambda.investing.connector.zero_mq.ZeroMqConfiguration">
+        <property name="port" value="${fix.marketdata.port}"/>
+        <property name="host" value="localhost"/>
+    </bean>
+    <bean id="fixMarketDataPublisher" class="com.lambda.investing.connector.zero_mq.ZeroMqPublisher">
+        <constructor-arg value="fixMarketDataPublisher"/>
+        <constructor-arg value="${publisher.threads}"/>
+    </bean>
+    <bean id="fixMarketDataConnectorPublisher"
+          class="com.lambda.investing.market_data_connector.fix.FixMarketDataConnectorPublisher"
+          init-method="start">
+        <constructor-arg index="0" ref="fixMarketDataConfiguration"/>
+        <constructor-arg index="1" ref="fixMarketDataPublisher"/>
+        <constructor-arg index="2" ref="fixBrokerConnector"/>
+        <constructor-arg index="3" ref="fixConnectionConfiguration"/>
+        <constructor-arg index="4" ref="fix_instruments"/>
+    </bean>
+
+    <bean id="fixOrderRequestConfiguration" class="com.lambda.investing.connector.zero_mq.ZeroMqConfiguration">
+        <property name="port" value="${fix.tradeengine.port}"/>
+        <property name="host" value="localhost"/>
+        <property name="hwm" value="1000"/>
+    </bean>
+    <bean id="fixOrderRequestProvider" class="com.lambda.investing.connector.zero_mq.ZeroMqProviderFactory"
+          factory-method="create" init-method="start">
+        <constructor-arg index="0" ref="fixOrderRequestConfiguration"/>
+        <constructor-arg index="1" value="${provider.threads}"/>
+        <constructor-arg index="2" value="true"/>
+    </bean>
+    <bean id="fixExecutionReportConfiguration" class="com.lambda.investing.connector.zero_mq.ZeroMqConfiguration">
+        <property name="port" value="${fix.executionreport.port}"/>
+        <property name="host" value="localhost"/>
+        <property name="hwm" value="1000"/>
+    </bean>
+    <bean id="fixExecutionReportPublisher" class="com.lambda.investing.connector.zero_mq.ZeroMqPublisher">
+        <constructor-arg value="fixExecutionReportPublisher"/>
+        <constructor-arg value="${publisher.threads}"/>
+    </bean>
+    <bean id="fixTradingEngine"
+          class="com.lambda.investing.trading_engine_connector.fix.FixTradingEngineConnector"
+          init-method="start">
+        <constructor-arg index="0" ref="fixOrderRequestConfiguration"/>
+        <constructor-arg index="1" ref="fixOrderRequestProvider"/>
+        <constructor-arg index="2" ref="fixExecutionReportConfiguration"/>
+        <constructor-arg index="3" ref="fixExecutionReportPublisher"/>
+        <constructor-arg index="4" ref="fixBrokerConnector"/>
+        <property name="instruments" ref="fix_instruments"/>
+    </bean>
+</beans>
