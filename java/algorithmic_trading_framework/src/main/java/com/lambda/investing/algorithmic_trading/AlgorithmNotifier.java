@@ -11,6 +11,9 @@ import com.lambda.investing.model.market_data.Trade;
 import com.lambda.investing.model.messaging.TypeMessage;
 import com.lambda.investing.model.trading.ExecutionReport;
 import com.lambda.investing.model.trading.OrderRequest;
+import com.lambda.investing.model.trading.RequestForQuote;
+import com.lambda.investing.model.trading.RequestForQuoteReport;
+import com.lambda.investing.model.trading.RequestForQuoteResponse;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -44,6 +47,9 @@ public class AlgorithmNotifier {
         PARAMETERS,
         CUSTOM_COLUMN,
         MESSAGE,
+        REQUEST_FOR_QUOTE,
+        REQUEST_FOR_QUOTE_RESPONSE,
+        REQUEST_FOR_QUOTE_REPORT,
         ORDER_REQUEST,
         EXECUTION_REPORT
     }
@@ -66,7 +72,9 @@ public class AlgorithmNotifier {
             NotificationType.EXECUTION_REPORT,
             NotificationType.PORTFOLIO_SNAPSHOT,
             NotificationType.ORDER_REQUEST,
-            NotificationType.MESSAGE
+            NotificationType.MESSAGE,
+            NotificationType.REQUEST_FOR_QUOTE,
+            NotificationType.REQUEST_FOR_QUOTE_RESPONSE
     );
 
     private final DisruptorConnectorHelper disruptorHelper;
@@ -219,6 +227,39 @@ public class AlgorithmNotifier {
                     obs.onUpdateMessage(info, data.name, data.body);
                 }
             }
+            case REQUEST_FOR_QUOTE -> {
+                RequestForQuote requestForQuote = (RequestForQuote) wrapper.payload;
+                for (AlgorithmObserver obs : observers) {
+                    try {
+                        obs.onUpdateRequestForQuote(info, requestForQuote);
+                    } catch (Exception e) {
+                        logger.error("[{}] observer {} failed on RFQ {}", info,
+                                obs.getClass().getSimpleName(), requestForQuote.getRfqId(), e);
+                    }
+                }
+            }
+            case REQUEST_FOR_QUOTE_RESPONSE -> {
+                RequestForQuoteResponse response = (RequestForQuoteResponse) wrapper.payload;
+                for (AlgorithmObserver obs : observers) {
+                    try {
+                        obs.onUpdateRequestForQuoteResponse(info, response);
+                    } catch (Exception e) {
+                        logger.error("[{}] observer {} failed on RFQ response {}", info,
+                                obs.getClass().getSimpleName(), response.getRfqId(), e);
+                    }
+                }
+            }
+            case REQUEST_FOR_QUOTE_REPORT -> {
+                RequestForQuoteReport report = (RequestForQuoteReport) wrapper.payload;
+                for (AlgorithmObserver obs : observers) {
+                    try {
+                        obs.onUpdateRequestForQuoteReport(info, report);
+                    } catch (Exception e) {
+                        logger.error("[{}] observer {} failed on RFQ report {}", info,
+                                obs.getClass().getSimpleName(), report.getRfqId(), e);
+                    }
+                }
+            }
             case ORDER_REQUEST -> {
                 OrderRequest orderRequest = (OrderRequest) wrapper.payload;
                 for (AlgorithmObserver obs : observers) {
@@ -344,6 +385,21 @@ public class AlgorithmNotifier {
     public void notifyObserversOnUpdateMessage(String name, String body) {
         if (!hasObservers()) return;
         publishNotification(NotificationType.MESSAGE, new MessageData(name, body));
+    }
+
+    public void notifyObserversOnRequestForQuote(RequestForQuote requestForQuote) {
+        if (!hasObservers()) return;
+        publishNotification(NotificationType.REQUEST_FOR_QUOTE, requestForQuote);
+    }
+
+    public void notifyObserversOnRequestForQuoteResponse(RequestForQuoteResponse response) {
+        if (!hasObservers()) return;
+        publishNotification(NotificationType.REQUEST_FOR_QUOTE_RESPONSE, response);
+    }
+
+    public void notifyObserversOnRequestForQuoteResponse(RequestForQuoteReport report) {
+        if (!hasObservers()) return;
+        publishNotification(NotificationType.REQUEST_FOR_QUOTE_REPORT, report);
     }
 
     // ── order request ─────────────────────────────────────────────────────────

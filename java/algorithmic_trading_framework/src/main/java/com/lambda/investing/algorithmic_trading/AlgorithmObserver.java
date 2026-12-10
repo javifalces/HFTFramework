@@ -6,6 +6,9 @@ import com.lambda.investing.model.market_data.Depth;
 import com.lambda.investing.model.market_data.Trade;
 import com.lambda.investing.model.trading.ExecutionReport;
 import com.lambda.investing.model.trading.OrderRequest;
+import com.lambda.investing.model.trading.RequestForQuote;
+import com.lambda.investing.model.trading.RequestForQuoteReport;
+import com.lambda.investing.model.trading.RequestForQuoteResponse;
 
 import java.util.Map;
 
@@ -20,6 +23,15 @@ public interface AlgorithmObserver {
 	void onUpdateParams(String algorithmInfo, Map<String, Object> newParams);
 
 	void onUpdateMessage(String algorithmInfo, String name, String body);
+
+	default void onUpdateRequestForQuote(String algorithmInfo, RequestForQuote requestForQuote) {
+	}
+
+	default void onUpdateRequestForQuoteResponse(String algorithmInfo, RequestForQuoteResponse response) {
+	}
+
+	default void onUpdateRequestForQuoteReport(String algorithmInfo, RequestForQuoteReport report) {
+	}
 
 	void onOrderRequest(String algorithmInfo, OrderRequest orderRequest);
 

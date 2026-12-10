@@ -24,6 +24,7 @@ import com.lambda.investing.model.messaging.TypeMessage;
 import com.lambda.investing.model.trading.ExecutionReport;
 import com.lambda.investing.model.trading.ExecutionReportStatus;
 import com.lambda.investing.model.trading.OrderRequest;
+import com.lambda.investing.model.trading.RequestForQuoteResponse;
 import com.lambda.investing.trading_engine_connector.paper.PaperConnectorPublisher;
 import com.lambda.investing.trading_engine_connector.paper.PaperTradingEngine;
 import com.lambda.investing.trading_engine_connector.paper.PaperTradingEngineConfiguration;
@@ -135,6 +136,19 @@ public class ZeroMqTradingEngineConnector extends AbstractTradingEngineConnector
 //			logger.info("ZeroMQ order request -> {}", orderRequest);
 			return true;
 		}
+	}
+
+	@Override
+	public boolean requestForQuoteResponse(RequestForQuoteResponse response) {
+		if (isPaperTrading && paperTradingEngine != null) {
+			return paperTradingEngine.requestForQuoteResponse(response);
+		}
+		String topic = response.getInstrument() == null
+				? TypeMessage.request_for_quote_response.toString()
+				: TopicUtils.getTopic(response.getInstrument(), TypeMessage.request_for_quote_response);
+		this.zeroMqPublisher.publish(this.zeroMqConfigurationOrderRequest, TypeMessage.request_for_quote_response,
+				topic, response);
+		return true;
 	}
 
 

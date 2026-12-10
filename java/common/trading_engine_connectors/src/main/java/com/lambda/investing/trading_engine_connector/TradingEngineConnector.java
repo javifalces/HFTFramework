@@ -6,6 +6,7 @@ import com.lambda.investing.model.asset.Instrument;
 import com.lambda.investing.model.portfolio.Portfolio;
 import com.lambda.investing.model.trading.ExecutionReport;
 import com.lambda.investing.model.trading.OrderRequest;
+import com.lambda.investing.model.trading.RequestForQuoteResponse;
 
 import java.util.List;
 
@@ -19,6 +20,10 @@ public interface TradingEngineConnector {
     void deregister(String id, ExecutionReportListener executionReportListener);
 
     boolean orderRequest(OrderRequest orderRequest);
+
+    default boolean requestForQuoteResponse(RequestForQuoteResponse response) {
+        return false;
+    }
 
     void notifyExecutionReport(ExecutionReport executionReport);
 
