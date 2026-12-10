@@ -1,6 +1,7 @@
 package com.lambda.investing.fix;
 
 import com.lambda.investing.fix.adapter.FixOrderParameters;
+import com.lambda.investing.fix.adapter.FixQuoteParameters;
 import org.junit.Test;
 import uk.co.real_logic.artio.util.MessageTypeEncoding;
 
@@ -36,6 +37,22 @@ public class FixVersionTest {
         for (FixVersion version : FixVersion.values()) {
             assertEquals(MessageTypeEncoding.packMessageType("D"),
                     version.createAdapter().newOrderSingle(order).messageType());
+        }
+    }
+
+    @Test
+    public void createsQuoteEncodersForEverySupportedVersion() {
+        FixQuoteParameters quote = new FixQuoteParameters();
+        quote.quoteReqId = "rfq-1";
+        quote.quoteId = "rfq-1";
+        quote.symbol = "EURUSD";
+        quote.offerPx = 1.1;
+        quote.offerSize = 1000;
+
+        for (FixVersion version : FixVersion.values()) {
+            assertEquals(MessageTypeEncoding.packMessageType("S"), version.createAdapter().quote(quote).messageType());
+            assertEquals(MessageTypeEncoding.packMessageType("Z"),
+                    version.createAdapter().quoteCancel(quote).messageType());
         }
     }
 

@@ -3,6 +3,7 @@ package com.lambda.investing.fix;
 import com.lambda.investing.fix.adapter.FixMarketDataRequestParameters;
 import com.lambda.investing.fix.adapter.FixMessageAdapter;
 import com.lambda.investing.fix.adapter.FixOrderParameters;
+import com.lambda.investing.fix.adapter.FixQuoteParameters;
 import io.aeron.archive.Archive;
 import io.aeron.archive.ArchiveThreadingMode;
 import io.aeron.archive.ArchivingMediaDriver;
@@ -49,6 +50,8 @@ public class FixBrokerConnector implements SessionHandler {
     public static final long MARKET_DATA_INCREMENTAL = packMessageType("X");
     public static final long MARKET_DATA_REQUEST_REJECT = packMessageType("Y");
     public static final long BUSINESS_MESSAGE_REJECT = packMessageType("j");
+    public static final long QUOTE_REQUEST = packMessageType("R");
+    public static final long QUOTE_STATUS_REPORT = packMessageType("AI");
 
     private static final int POLL_FRAGMENT_LIMIT = 20;
     private static final Map<String, FixBrokerConnector> INSTANCES = new ConcurrentHashMap<>();
@@ -283,6 +286,18 @@ public class FixBrokerConnector implements SessionHandler {
     public long sendMarketDataRequest(FixMarketDataRequestParameters request) {
         synchronized (sendLock) {
             return sendLocked(adapter.marketDataRequest(request));
+        }
+    }
+
+    public long sendQuote(FixQuoteParameters quote) {
+        synchronized (sendLock) {
+            return sendLocked(adapter.quote(quote));
+        }
+    }
+
+    public long sendQuoteCancel(FixQuoteParameters quote) {
+        synchronized (sendLock) {
+            return sendLocked(adapter.quoteCancel(quote));
         }
     }
 

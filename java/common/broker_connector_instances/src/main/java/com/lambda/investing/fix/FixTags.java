@@ -10,6 +10,9 @@ public final class FixTags {
     public static final int SECURITY_ID_SOURCE = 22;
     public static final int LAST_PX = 31;
     public static final int LAST_QTY = 32;
+    public static final int QUOTE_ID = 117;
+    public static final int QUOTE_REQ_ID = 131;
+    public static final int QUOTE_STATUS = 297;
     public static final int MSG_TYPE = 35;
     public static final int ORDER_ID = 37;
     public static final int ORDER_QTY = 38;

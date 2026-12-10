@@ -96,5 +96,6 @@
         <constructor-arg index="2" ref="fixExecutionReportConfiguration"/>
         <constructor-arg index="3" ref="fixExecutionReportPublisher"/>
         <constructor-arg index="4" ref="fixBrokerConnector"/>
+        <property name="instruments" ref="fix_instruments"/>
     </bean>
 </beans>

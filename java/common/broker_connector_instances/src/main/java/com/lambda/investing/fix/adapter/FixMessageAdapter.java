@@ -17,4 +17,8 @@ public interface FixMessageAdapter {
     Encoder orderCancelReplaceRequest(FixOrderParameters order);
 
     Encoder marketDataRequest(FixMarketDataRequestParameters request);
+
+    Encoder quote(FixQuoteParameters quote);
+
+    Encoder quoteCancel(FixQuoteParameters quote);
 }

@@ -5,6 +5,8 @@ import com.lambda.investing.fix.codecs.fix42.builder.MarketDataRequestEncoder;
 import com.lambda.investing.fix.codecs.fix42.builder.NewOrderSingleEncoder;
 import com.lambda.investing.fix.codecs.fix42.builder.OrderCancelReplaceRequestEncoder;
 import com.lambda.investing.fix.codecs.fix42.builder.OrderCancelRequestEncoder;
+import com.lambda.investing.fix.codecs.fix42.builder.QuoteCancelEncoder;
+import com.lambda.investing.fix.codecs.fix42.builder.QuoteEncoder;
 import uk.co.real_logic.artio.builder.Encoder;
 import uk.co.real_logic.artio.dictionary.FixDictionary;
 
@@ -13,6 +15,8 @@ public class Fix42MessageAdapter extends AbstractFixMessageAdapter {
     private final OrderCancelRequestEncoder cancelRequest = new OrderCancelRequestEncoder();
     private final OrderCancelReplaceRequestEncoder replaceRequest = new OrderCancelReplaceRequestEncoder();
     private final MarketDataRequestEncoder marketDataRequest = new MarketDataRequestEncoder();
+    private final QuoteEncoder quote = new QuoteEncoder();
+    private final QuoteCancelEncoder quoteCancel = new QuoteCancelEncoder();
 
     @Override
     public Class<? extends FixDictionary> fixDictionary() {
@@ -158,6 +162,63 @@ public class Fix42MessageAdapter extends AbstractFixMessageAdapter {
             }
         }
         encoder.relatedSymGroup(1).symbol(request.symbol);
+        return encoder;
+    }
+
+    @Override
+    public Encoder quote(FixQuoteParameters parameters) {
+        requireSet(parameters.quoteId, "QuoteID");
+        requireSet(parameters.symbol, "Symbol");
+        QuoteEncoder encoder = quote;
+        encoder.reset();
+        if (parameters.quoteReqId != null && !parameters.quoteReqId.isEmpty()) {
+            encoder.quoteReqID(parameters.quoteReqId);
+        }
+        encoder.quoteID(parameters.quoteId);
+        encoder.symbol(parameters.symbol);
+        if (parameters.hasSecurityId()) {
+            encoder.securityID(parameters.securityId);
+            encoder.securityIDSource(parameters.securityIdSource);
+        }
+        if (parameters.hasSecurityExchange()) {
+            encoder.securityExchange(parameters.securityExchange);
+        }
+        if (Double.isFinite(parameters.bidPx)) {
+            encoder.bidPx(decimal(parameters.bidPx));
+        }
+        if (Double.isFinite(parameters.offerPx)) {
+            encoder.offerPx(decimal(parameters.offerPx));
+        }
+        if (Double.isFinite(parameters.bidSize)) {
+            encoder.bidSize(decimal(parameters.bidSize));
+        }
+        if (Double.isFinite(parameters.offerSize)) {
+            encoder.offerSize(decimal(parameters.offerSize));
+        }
+        return encoder;
+    }
+
+    @Override
+    public Encoder quoteCancel(FixQuoteParameters parameters) {
+        requireSet(parameters.symbol, "Symbol");
+        QuoteCancelEncoder encoder = quoteCancel;
+        encoder.reset();
+        if (parameters.quoteReqId != null && !parameters.quoteReqId.isEmpty()) {
+            encoder.quoteReqID(parameters.quoteReqId);
+        }
+        if (parameters.quoteId != null && !parameters.quoteId.isEmpty()) {
+            encoder.quoteID(parameters.quoteId);
+        }
+        encoder.quoteCancelType(FixQuoteParameters.CANCEL_ALL_QUOTES);
+        QuoteCancelEncoder.QuoteEntriesGroupEncoder entry = encoder.quoteEntriesGroup(1);
+        entry.symbol(parameters.symbol);
+        if (parameters.hasSecurityId()) {
+            entry.securityID(parameters.securityId);
+            entry.securityIDSource(parameters.securityIdSource);
+        }
+        if (parameters.hasSecurityExchange()) {
+            entry.securityExchange(parameters.securityExchange);
+        }
         return encoder;
     }
 }

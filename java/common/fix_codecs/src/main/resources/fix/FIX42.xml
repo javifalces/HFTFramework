@@ -60,6 +60,9 @@
     </message>
     <message name="MarketDataRequestReject" msgtype="Y" msgcat="app"><field name="MDReqID" required="Y"/><field name="MDReqRejReason" required="N"/><field name="Text" required="N"/></message>
     <message name="BusinessMessageReject" msgtype="j" msgcat="app"><field name="RefSeqNum" required="N"/><field name="RefMsgType" required="Y"/><field name="BusinessRejectRefID" required="N"/><field name="BusinessRejectReason" required="Y"/><field name="Text" required="N"/></message>
+    <message name="QuoteRequest" msgtype="R" msgcat="app"><field name="QuoteReqID" required="Y"/><group name="NoRelatedSym" required="Y"><field name="Symbol" required="Y"/><field name="SecurityID" required="N"/><field name="SecurityIDSource" required="N"/><field name="SecurityExchange" required="N"/><field name="Side" required="N"/><field name="OrderQty" required="N"/></group></message>
+    <message name="Quote" msgtype="S" msgcat="app"><field name="QuoteReqID" required="N"/><field name="QuoteID" required="Y"/><field name="Symbol" required="Y"/><field name="SecurityID" required="N"/><field name="SecurityIDSource" required="N"/><field name="SecurityExchange" required="N"/><field name="BidPx" required="N"/><field name="OfferPx" required="N"/><field name="BidSize" required="N"/><field name="OfferSize" required="N"/></message>
+    <message name="QuoteCancel" msgtype="Z" msgcat="app"><field name="QuoteReqID" required="N"/><field name="QuoteID" required="N"/><field name="QuoteCancelType" required="Y"/><group name="NoQuoteEntries" required="Y"><field name="Symbol" required="Y"/><field name="SecurityID" required="N"/><field name="SecurityIDSource" required="N"/><field name="SecurityExchange" required="N"/></group></message>
   </messages>
   <components/>
   <fields>
@@ -79,5 +82,6 @@
     <field number="279" name="MDUpdateAction" type="CHAR"/><field number="281" name="MDReqRejReason" type="CHAR"/>    <field number="290" name="MDEntryPositionNo" type="INT"/><field number="369" name="LastMsgSeqNumProcessed" type="SEQNUM"/><field number="371" name="RefTagID" type="INT"/>
     <field number="372" name="RefMsgType" type="STRING"/><field number="373" name="SessionRejectReason" type="INT"/><field number="379" name="BusinessRejectRefID" type="STRING"/><field number="380" name="BusinessRejectReason" type="INT"/><field number="434" name="CxlRejResponseTo" type="CHAR"/>
     <field number="553" name="Username" type="STRING"/><field number="554" name="Password" type="STRING"/>
+    <field number="117" name="QuoteID" type="STRING"/><field number="131" name="QuoteReqID" type="STRING"/><field number="132" name="BidPx" type="PRICE"/><field number="133" name="OfferPx" type="PRICE"/><field number="134" name="BidSize" type="QTY"/><field number="135" name="OfferSize" type="QTY"/><field number="295" name="NoQuoteEntries" type="NUMINGROUP"/><field number="297" name="QuoteStatus" type="INT"/><field number="298" name="QuoteCancelType" type="INT"/>
   </fields>
 </fix>

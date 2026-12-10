@@ -1,6 +1,7 @@
 package com.lambda.investing.trading_engine_connector.fix;
 
 import com.lambda.investing.model.trading.ExecutionReportStatus;
+import com.lambda.investing.model.trading.RequestForQuoteOutcome;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
@@ -25,5 +26,14 @@ public class FixTradingEngineConnectorTest {
     public void mapsPendingCancelAndReplaceToActiveStatus() {
         assertEquals(ExecutionReportStatus.Active, FixTradingEngineConnector.status('6', '6', 1));
         assertEquals(ExecutionReportStatus.Active, FixTradingEngineConnector.status('E', 'E', 1));
+    }
+
+    @Test
+    public void mapsQuoteStatusToRequestForQuoteOutcome() {
+        assertEquals(RequestForQuoteOutcome.Done, FixTradingEngineConnector.outcome(0));
+        assertEquals(RequestForQuoteOutcome.Done, FixTradingEngineConnector.outcome(21));
+        assertEquals(RequestForQuoteOutcome.Covered, FixTradingEngineConnector.outcome(11));
+        assertEquals(RequestForQuoteOutcome.TradedAway, FixTradingEngineConnector.outcome(7));
+        assertNull(FixTradingEngineConnector.outcome(10));
     }
 }

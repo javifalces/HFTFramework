@@ -10,18 +10,25 @@ import com.lambda.investing.fix.FixInstrumentMapper;
 import com.lambda.investing.fix.FixTagReader;
 import com.lambda.investing.fix.FixTags;
 import com.lambda.investing.fix.adapter.FixOrderParameters;
+import com.lambda.investing.fix.adapter.FixQuoteParameters;
 import com.lambda.investing.model.asset.Instrument;
 import com.lambda.investing.model.trading.ExecutionReport;
 import com.lambda.investing.model.trading.ExecutionReportStatus;
 import com.lambda.investing.model.trading.OrderRequest;
 import com.lambda.investing.model.trading.OrderRequestAction;
 import com.lambda.investing.model.trading.OrderType;
+import com.lambda.investing.model.trading.RequestForQuote;
+import com.lambda.investing.model.trading.RequestForQuoteInstrument;
+import com.lambda.investing.model.trading.RequestForQuoteOutcome;
+import com.lambda.investing.model.trading.RequestForQuoteReport;
+import com.lambda.investing.model.trading.RequestForQuoteResponse;
 import com.lambda.investing.model.trading.Verb;
 import com.lambda.investing.trading_engine_connector.AbstractBrokerTradingEngine;
 import org.agrona.DirectBuffer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import java.util.Collection;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -35,6 +42,8 @@ public class FixTradingEngineConnector extends AbstractBrokerTradingEngine imple
     private final Map<String, Double> cumulativeQuantityByClientOrderId = new ConcurrentHashMap<>();
     private final Map<String, String> orderIdsByClientOrderId = new ConcurrentHashMap<>();
     private final FixTagReader reader = new FixTagReader();
+    private final FixQuoteParameters quoteParameters = new FixQuoteParameters();
+    private final Map<String, RequestForQuote> requestsForQuoteById = new ConcurrentHashMap<>();
 
     public FixTradingEngineConnector(ConnectorConfiguration orderRequestConnectorConfiguration,
                                      ConnectorProvider orderRequestConnectorProvider,
@@ -46,6 +55,15 @@ public class FixTradingEngineConnector extends AbstractBrokerTradingEngine imple
         this.brokerConnector = brokerConnector;
         this.configuration = brokerConnector.getConfiguration();
         this.instrumentMapper = new FixInstrumentMapper(configuration);
+    }
+
+    private static final int MAX_PENDING_REQUESTS_FOR_QUOTE = 1000;
+    private static final long REQUEST_FOR_QUOTE_RETENTION_MS = 3_600_000L;
+
+    public void setInstruments(Collection<Instrument> instruments) {
+        if (instruments != null) {
+            instruments.forEach(instrumentMapper::register);
+        }
     }
 
     @Override
@@ -232,6 +250,125 @@ public class FixTradingEngineConnector extends AbstractBrokerTradingEngine imple
         } else if (messageType == FixBrokerConnector.ORDER_CANCEL_REJECT
                 || messageType == FixBrokerConnector.BUSINESS_MESSAGE_REJECT) {
             onRejectedMessage(messageType);
+        } else if (messageType == FixBrokerConnector.QUOTE_REQUEST) {
+            onQuoteRequest(timestamp);
+        } else if (messageType == FixBrokerConnector.QUOTE_STATUS_REPORT) {
+            onQuoteStatusReport(timestamp);
+        }
+    }
+
+    private void onQuoteRequest(long timestamp) {
+        String rfqId = reader.getString(FixTags.QUOTE_REQ_ID);
+        String instrumentPk = instrumentMapper.findInstrumentPk(reader);
+        if (rfqId == null || instrumentPk == null) {
+            logger.warn("Ignoring FIX quote request {} for unknown instrument", rfqId);
+            return;
+        }
+        char side = reader.getChar(FixTags.SIDE);
+        Verb verb = side == '1' ? Verb.Buy : side == '2' ? Verb.Sell : null;
+        double quantity = reader.getDouble(FixTags.ORDER_QTY);
+        RequestForQuote requestForQuote = new RequestForQuote(rfqId,
+                new RequestForQuoteInstrument(instrumentPk, null, null, 0), verb,
+                Double.isFinite(quantity) ? quantity : 0, timestamp > 0 ? timestamp : System.currentTimeMillis());
+        if (requestsForQuoteById.size() >= MAX_PENDING_REQUESTS_FOR_QUOTE) {
+            long limit = System.currentTimeMillis() - REQUEST_FOR_QUOTE_RETENTION_MS;
+            requestsForQuoteById.values().removeIf(rfq -> rfq.getTimestamp() < limit);
+        }
+        requestsForQuoteById.put(rfqId, requestForQuote);
+        notifyRequestForQuote(requestForQuote);
+    }
+
+    private void onQuoteStatusReport(long timestamp) {
+        String rfqId = reader.getString(FixTags.QUOTE_REQ_ID);
+        RequestForQuoteOutcome outcome = outcome(reader.getInt(FixTags.QUOTE_STATUS));
+        if (rfqId == null || outcome == null) {
+            return;
+        }
+        String instrumentPk = instrumentMapper.findInstrumentPk(reader);
+        RequestForQuote requestForQuote = requestsForQuoteById.remove(rfqId);
+        if (instrumentPk == null && requestForQuote != null) {
+            instrumentPk = requestForQuote.getRequestForQuoteInstrument().getInstrument();
+        }
+        notifyRequestForQuoteReport(new RequestForQuoteReport(rfqId, instrumentPk, outcome,
+                timestamp > 0 ? timestamp : System.currentTimeMillis()));
+    }
+
+    /**
+     * Maps FIX QuoteStatus(297) to the framework outcome; pending/informational statuses return null.
+     */
+    public static RequestForQuoteOutcome outcome(int quoteStatus) {
+        switch (quoteStatus) {
+            case 0:
+            case 21:
+            case 22:
+                return RequestForQuoteOutcome.Done;
+            case 11:
+                return RequestForQuoteOutcome.Covered;
+            case 1:
+            case 2:
+            case 3:
+            case 4:
+            case 5:
+            case 6:
+            case 7:
+            case 9:
+            case 17:
+                return RequestForQuoteOutcome.TradedAway;
+            default:
+                return null;
+        }
+    }
+
+    @Override
+    public boolean requestForQuoteResponse(RequestForQuoteResponse response) {
+        if (response == null || response.getRfqId() == null || response.getStatus() == null) {
+            logger.warn("Ignoring invalid request-for-quote response {}", response);
+            return false;
+        }
+        RequestForQuote requestForQuote = requestsForQuoteById.get(response.getRfqId());
+        String instrumentPk = response.getInstrument() != null ? response.getInstrument()
+                : requestForQuote == null ? null : requestForQuote.getRequestForQuoteInstrument().getInstrument();
+        Instrument instrument = instrumentPk == null ? null : Instrument.getInstrument(instrumentPk);
+        if (instrument == null) {
+            logger.warn("Unknown instrument for request-for-quote response {}", response.getRfqId());
+            return false;
+        }
+        long result;
+        synchronized (quoteParameters) {
+            quoteParameters.reset();
+            instrumentMapper.fill(quoteParameters, instrument);
+            quoteParameters.quoteReqId = response.getRfqId();
+            quoteParameters.quoteId = response.getRfqId();
+            if (response.getStatus() == RequestForQuoteResponse.Status.Accept) {
+                if (!Double.isFinite(response.getPrice())) {
+                    logger.warn("Request-for-quote {} accepted without a valid price", response.getRfqId());
+                    return false;
+                }
+                fillQuote(quoteParameters, requestForQuote, instrument.roundPrice(response.getPrice()));
+                result = brokerConnector.sendQuote(quoteParameters);
+            } else {
+                result = brokerConnector.sendQuoteCancel(quoteParameters);
+            }
+        }
+        if (result < 0) {
+            logger.warn("Unable to send FIX quote response {} (code {})", response.getRfqId(), result);
+            return false;
+        }
+        requestsForQuoteById.remove(response.getRfqId());
+        return true;
+    }
+
+    private static void fillQuote(FixQuoteParameters output, RequestForQuote requestForQuote, double price) {
+        Verb verb = requestForQuote == null ? null : requestForQuote.getVerb();
+        double quantity = requestForQuote == null || requestForQuote.getQuantity() <= 0
+                ? Double.NaN : requestForQuote.getQuantity();
+        if (verb != Verb.Sell) {
+            output.offerPx = price;
+            output.offerSize = quantity;
+        }
+        if (verb != Verb.Buy) {
+            output.bidPx = price;
+            output.bidSize = quantity;
         }
     }
 

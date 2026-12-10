@@ -50,3 +50,16 @@ messages from ZeroMQ backpressure.
 The dictionaries and adapters cover standard FIX messages needed for logon, orders, execution
 reports, and market data. Venue-specific custom fields and behavior are not configured here;
 implement them in the FIX message adapter or connector extension point.
+
+## Request for quote (RFQ)
+
+The trading connector bridges FIX quoting messages to the framework RFQ models (published on the execution report channel):
+
+| FIX message | Direction | Framework model |
+|---|---|---|
+| `QuoteRequest` (R) | venue → engine | `RequestForQuote` (`QuoteReqID` → `rfqId`, `Side` → client verb, `OrderQty` → quantity) |
+| `QuoteStatusReport` (AI, FIX 4.4+) | venue → engine | `RequestForQuoteReport` (`QuoteStatus` 0/21/22 → `Done`, 11 → `Covered`, 1-7/9/17 → `TradedAway`; pending statuses are ignored) |
+| `Quote` (S) | engine → venue | `RequestForQuoteResponse` with status `Accept` (price on `OfferPx` if the client buys, `BidPx` if it sells, both if the side is unknown) |
+| `QuoteCancel` (Z, `QuoteCancelType=5`) | engine → venue | `RequestForQuoteResponse` with status `Reject` |
+
+Instruments in `fix_instruments.xml` are used to map the FIX `Symbol`/`SecurityID` of incoming requests.
