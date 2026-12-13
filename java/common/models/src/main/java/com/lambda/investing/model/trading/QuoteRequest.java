@@ -7,7 +7,7 @@ import lombok.ToString;
 
 import java.util.Objects;
 
-@Getter @Setter @ToString public class QuoteRequest {
+@Getter @Setter public class QuoteRequest {
 
 	QuoteRequestAction quoteRequestAction = QuoteRequestAction.Off;
 	private double bidPrice, bidQuantity, askPrice, askQuantity;//todo change to bigdecimal or integer
