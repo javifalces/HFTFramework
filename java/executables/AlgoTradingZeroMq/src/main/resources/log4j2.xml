@@ -48,6 +48,18 @@
 
         </RollingFile>
 
+        <RollingFile name="portfolioReport"
+                     fileName="${sys:log.path}/${sys:log.appName:-AlgoTradingZeroMQ}_portfolio_${timestampDay}.csv"
+                     filePattern="${sys:log.path}/${sys:log.appName:-AlgoTradingZeroMQ}_portfolio_${timestampDay}.csv.%i"
+                     append="true">
+            <PatternLayout pattern="%m%n" charset="UTF-8"/>
+            <Policies>
+                <SizeBasedTriggeringPolicy size="5 GB"/>
+            </Policies>
+            <DefaultRolloverStrategy max="${numFiles}"/>
+
+        </RollingFile>
+
         <!-- Optional Loki appender: active when LOKI_PORT env var is set; no-op otherwise -->
         <LokiAppender name="loki"
                       host="${env:LOKI_HOST:-localhost}"
@@ -99,6 +111,12 @@
         <AsyncLogger name="com.lambda.investing.algorithmic_trading.observer.LiveTradeReport" level="info"
                      additivity="false">
             <AppenderRef ref="tradeReport"/>
+        </AsyncLogger>
+
+        <!--Paper trading portfolio snapshot (pnl evolution) each minute into portfolioReport CSV file-->
+        <AsyncLogger name="com.lambda.investing.algorithmic_trading.observer.PortfolioReport" level="info"
+                     additivity="false">
+            <AppenderRef ref="portfolioReport"/>
         </AsyncLogger>
 
 

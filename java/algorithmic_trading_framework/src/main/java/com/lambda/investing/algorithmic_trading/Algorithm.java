@@ -723,6 +723,8 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
                 configureIsPaper();//now we have all connector configured
                 if (!isPaper) {
                     startPositionRequestScheduler();
+                } else {
+                    register(new com.lambda.investing.algorithmic_trading.observer.PortfolioReport());
                 }
             }
             if (uiEnabled && !uiStarted) {
