@@ -661,6 +661,30 @@ tr:hover td {
     white-space: nowrap; /* keeps numbers on one line, drives auto column width */
 }
 
+/* Fixed layout: price column keeps its width; wide quantities are ellipsized */
+.ob-table {
+    table-layout: fixed;
+}
+
+.ob-table td {
+    padding: 3px 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ob-asks-half .ob-table td:nth-child(1) { width: 24%; }
+.ob-asks-half .ob-table td:nth-child(2) { width: 38%; }
+.ob-asks-half .ob-table td:nth-child(3) { width: 14%; }
+.ob-asks-half .ob-table td:nth-child(4) { width: 24%; }
+.ob-bids-half .ob-table td:nth-child(1) { width: 24%; }
+.ob-bids-half .ob-table td:nth-child(2) { width: 14%; }
+.ob-bids-half .ob-table td:nth-child(3) { width: 38%; }
+.ob-bids-half .ob-table td:nth-child(4) { width: 24%; }
+
+.ob-bar-cell {
+    width: auto;
+}
+
 .ask-row td {
     color: var(--red);
 }

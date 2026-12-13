@@ -16,6 +16,16 @@ function fmt(n, d) {
     return Number(n).toLocaleString(undefined, {minimumFractionDigits: d ?? 4, maximumFractionDigits: d ?? 4});
 }
 
+/** Compact volume format: >= 1,000 -> K, >= 1,000,000 -> M (and B for >= 1e9). */
+function fmtQty(n, d) {
+    if (n == null || n === '' || isNaN(+n)) return '–';
+    const v = Number(n), a = Math.abs(v);
+    const dec = d ?? 2;
+    const unit = a >= 1e9 ? [1e9, 'B'] : a >= 1e6 ? [1e6, 'M'] : a >= 1e3 ? [1e3, 'K'] : null;
+    if (!unit) return fmt(v, d ?? 4);
+    return fmt(v / unit[0], dec) + unit[1];
+}
+
 /** Format a millisecond timestamp as a locale time string. */
 function fmtTs(ts) {
     return ts ? new Date(+ts).toLocaleTimeString() : '';

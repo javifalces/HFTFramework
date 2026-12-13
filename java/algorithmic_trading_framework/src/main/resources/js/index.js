@@ -643,7 +643,7 @@ function makeTickerRow(entry) {
     div.innerHTML =
         `<span class="ticker-ts">${fmtTs(entry.ts)}</span>` +
         `<span class="ticker-price">${fmt(entry.price)}</span>` +
-        `<span class="ticker-qty">${fmt(entry.qty, 4)}</span>`;
+        `<span class="ticker-qty">${fmtQty(entry.qty)}</span>`;
     return div;
 }
 
@@ -811,7 +811,7 @@ function populateBook(sid, depth) {
             tr.className = 'bid-row' + (hasAlgo ? ' algo-level' : '');
             tr.innerHTML =
                 `<td class="ob-price">${fmt(price)}</td>` +
-                `<td>${qty != null ? fmt(qty, 4) : '–'}</td>` +
+                `<td>${qty != null ? fmtQty(qty) : '–'}</td>` +
                 `<td class="ob-bar-cell"><div class="ob-bar bid-bar" style="width:${barPct}%"></div></td>`;
             bidsBody.appendChild(tr);
         }
@@ -831,7 +831,7 @@ function populateBook(sid, depth) {
             tr.className = 'ask-row' + (hasAlgo ? ' algo-level' : '');
             tr.innerHTML =
                 `<td class="ob-bar-cell"><div class="ob-bar ask-bar" style="width:${barPct}%"></div></td>` +
-                `<td>${qty != null ? fmt(qty, 4) : '–'}</td>` +
+                `<td>${qty != null ? fmtQty(qty) : '–'}</td>` +
                 `<td class="ob-price">${fmt(price)}</td>`;
             asksBody.appendChild(tr);
         }

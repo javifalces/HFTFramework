@@ -1704,7 +1704,7 @@ function populateInlineBook(sid, depth, instr) {
             tr.className = 'ask-row my-order off-book';
             tr.innerHTML =
                 `<td>${fmt(o.price)}</td><td>–</td>` +
-                `<td class="ob-bar-cell"></td><td>● MY ${fmt(rem, 4)}</td>`;
+                `<td class="ob-bar-cell"></td><td>● MY ${fmtQty(rem)}</td>`;
             asksBody.appendChild(tr);
         });
 
@@ -1737,14 +1737,14 @@ function populateInlineBook(sid, depth, instr) {
             const labelParts = [];
             if (hasMyOrder) myOrders.forEach(o => {
                 const rem = o.quantity - (o.quantityFill || 0);
-                labelParts.push(`● MY ${fmt(rem, 4)}`);
+                labelParts.push(`● MY ${fmtQty(rem)}`);
             });
             const tr = document.createElement('tr');
             tr.className = 'ask-row' +
                 (hasMyOrder ? ' algo-level my-order' : '') +
                 (!isMarket ? ' off-book' : '');
             tr.innerHTML =
-                `<td>${fmt(price)}</td><td>${qty != null ? fmt(qty, 4) : '–'}</td>` +
+                `<td>${fmt(price)}</td><td>${qty != null ? fmtQty(qty) : '–'}</td>` +
                 `<td class="ob-bar-cell"><div class="ob-bar ask-bar" style="width:${barPct}%"></div></td>` +
                 `<td>${labelParts.join(', ')}</td>`;
             asksBody.appendChild(tr);
@@ -1777,7 +1777,7 @@ function populateInlineBook(sid, depth, instr) {
             const tr = document.createElement('tr');
             tr.className = 'bid-row my-order off-book';
             tr.innerHTML =
-                `<td>● MY ${fmt(rem, 4)}</td>` +
+                `<td>● MY ${fmtQty(rem)}</td>` +
                 `<td class="ob-bar-cell"></td>` +
                 `<td>–</td>` +
                 `<td>${fmt(o.price)}</td>`;
@@ -1813,7 +1813,7 @@ function populateInlineBook(sid, depth, instr) {
             const labelParts = [];
             if (hasMyOrder) myOrders.forEach(o => {
                 const rem = o.quantity - (o.quantityFill || 0);
-                labelParts.push(`● MY ${fmt(rem, 4)}`);
+                labelParts.push(`● MY ${fmtQty(rem)}`);
             });
             const tr = document.createElement('tr');
             tr.className = 'bid-row' +
@@ -1822,7 +1822,7 @@ function populateInlineBook(sid, depth, instr) {
             tr.innerHTML =
                 `<td>${labelParts.join(', ')}</td>` +
                 `<td class="ob-bar-cell"><div class="ob-bar bid-bar" style="width:${barPct}%"></div></td>` +
-                `<td>${qty != null ? fmt(qty, 4) : '–'}</td>` +
+                `<td>${qty != null ? fmtQty(qty) : '–'}</td>` +
                 `<td>${fmt(price)}</td>`;
             bidsBody.appendChild(tr);
         });
@@ -2939,7 +2939,7 @@ function makeTickerRow(entry) {
     div.innerHTML =
         `<span class="ticker-ts">${fmtTs(entry.ts)}</span>` +
         `<span class="ticker-price">${fmt(entry.price)}</span>` +
-        `<span class="ticker-qty">${fmt(entry.qty, 4)}</span>`;
+        `<span class="ticker-qty">${fmtQty(entry.qty)}</span>`;
     return div;
 }
 
@@ -3149,7 +3149,7 @@ function populateBook(sid, depth, instr) {
             tr.className = 'ask-row my-order off-book';
             tr.innerHTML =
                 `<td>${fmt(o.price)}</td><td>–</td>` +
-                `<td class="ob-bar-cell"></td><td>● MY ${fmt(rem, 4)}</td>`;
+                `<td class="ob-bar-cell"></td><td>● MY ${fmtQty(rem)}</td>`;
             asksBody.appendChild(tr);
         });
 
@@ -3182,14 +3182,14 @@ function populateBook(sid, depth, instr) {
             const labelParts = [];
             if (hasMyOrder) myOrders.forEach(o => {
                 const rem = o.quantity - (o.quantityFill || 0);
-                labelParts.push(`● MY ${fmt(rem, 4)}`);
+                labelParts.push(`● MY ${fmtQty(rem)}`);
             });
             const tr = document.createElement('tr');
             tr.className = 'ask-row' +
                 (hasMyOrder ? ' algo-level my-order' : '') +
                 (!isMarket ? ' off-book' : '');
             tr.innerHTML =
-                `<td>${fmt(price)}</td><td>${qty != null ? fmt(qty, 4) : '–'}</td>` +
+                `<td>${fmt(price)}</td><td>${qty != null ? fmtQty(qty) : '–'}</td>` +
                 `<td class="ob-bar-cell"><div class="ob-bar ask-bar" style="width:${barPct}%"></div></td>` +
                 `<td>${labelParts.join(', ')}</td>`;
             asksBody.appendChild(tr);
@@ -3222,7 +3222,7 @@ function populateBook(sid, depth, instr) {
             const tr = document.createElement('tr');
             tr.className = 'bid-row my-order off-book';
             tr.innerHTML =
-                `<td>● MY ${fmt(rem, 4)}</td>` +
+                `<td>● MY ${fmtQty(rem)}</td>` +
                 `<td class="ob-bar-cell"></td>` +
                 `<td>–</td>` +
                 `<td>${fmt(o.price)}</td>`;
@@ -3258,7 +3258,7 @@ function populateBook(sid, depth, instr) {
             const labelParts = [];
             if (hasMyOrder) myOrders.forEach(o => {
                 const rem = o.quantity - (o.quantityFill || 0);
-                labelParts.push(`● MY ${fmt(rem, 4)}`);
+                labelParts.push(`● MY ${fmtQty(rem)}`);
             });
             const tr = document.createElement('tr');
             tr.className = 'bid-row' +
@@ -3267,7 +3267,7 @@ function populateBook(sid, depth, instr) {
             tr.innerHTML =
                 `<td>${labelParts.join(', ')}</td>` +
                 `<td class="ob-bar-cell"><div class="ob-bar bid-bar" style="width:${barPct}%"></div></td>` +
-                `<td>${qty != null ? fmt(qty, 4) : '–'}</td>` +
+                `<td>${qty != null ? fmtQty(qty) : '–'}</td>` +
                 `<td>${fmt(price)}</td>`;
             bidsBody.appendChild(tr);
         });
