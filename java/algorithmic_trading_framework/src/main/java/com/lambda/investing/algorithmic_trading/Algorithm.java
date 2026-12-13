@@ -403,6 +403,7 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
 
         if (!isBacktest) {
             register(new LiveTradeReport());// always register live csv observer
+            register(new com.lambda.investing.algorithmic_trading.observer.PortfolioReport());// live and paper
             PushService.createPushServices(this);
 
             boolean prometheusEnabled = PrometheusMetricsExporter.getInstance().isEnabled();
@@ -723,8 +724,6 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
                 configureIsPaper();//now we have all connector configured
                 if (!isPaper) {
                     startPositionRequestScheduler();
-                } else {
-                    register(new com.lambda.investing.algorithmic_trading.observer.PortfolioReport());
                 }
             }
             if (uiEnabled && !uiStarted) {
