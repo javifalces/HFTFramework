@@ -116,7 +116,7 @@
         <table-saw-parquet.version>0.11.0</table-saw-parquet.version>
         <guava.version>33.5.0-jre</guava.version>
         <jmh.version>1.36</jmh.version>
-        <intellij.version>232.9921.82</intellij.version>
+        <intellij.version>263.7307.259</intellij.version>
         <flatlaf.version>3.2.5</flatlaf.version>
         <maven.profiler.version>3.13</maven.profiler.version>
         <openhft.affinity.version>2026.2</openhft.affinity.version>

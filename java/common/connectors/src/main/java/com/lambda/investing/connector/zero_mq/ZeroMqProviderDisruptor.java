@@ -256,7 +256,7 @@ public class ZeroMqProviderDisruptor extends ZeroMqProvider {
      *
      * <p><strong>Important:</strong> this overrides the 2-argument form so that both
      * {@code start()} and {@code start(true, true)} (as called by
-     * {@link com.lambda.investing.market_data_connector.ZeroMqMarketDataConnector#start()})
+     * {@code ZeroMqMarketDataConnector#start()})
      * go through the same initialisation code path.  The previous no-arg override was
      * silently bypassed whenever callers used {@code start(boolean, boolean)} directly,
      * leaving {@code topicListSubscribed} empty and the Disruptor uninitialised.

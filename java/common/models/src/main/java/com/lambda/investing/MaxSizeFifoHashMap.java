@@ -292,7 +292,7 @@ public class MaxSizeFifoHashMap<K, V> {
      *
      * @param key         the key to be removed after the delay
      * @param delayMillis the delay in milliseconds before the key is removed
-     * @return the ScheduledFuture representing the pending deletion, or null if delayMillis <= 0
+     * @return the ScheduledFuture representing the pending deletion, or null if delayMillis &lt;= 0
      */
     public ScheduledFuture<?> lazyRemove(K key, long delayMillis) {
         if (delayMillis <= 0) {

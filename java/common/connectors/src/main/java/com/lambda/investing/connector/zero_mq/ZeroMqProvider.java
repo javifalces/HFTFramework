@@ -43,7 +43,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *             └─ threadsListening != 0  →  submit(deserialize + treatMessage)
  *                        │                 to onUpdateExecutorService
  *                        ▼
- *                ThreadPoolExecutor  (fixed if >0, cached if <0)
+ *                ThreadPoolExecutor  (fixed if >0, cached if &lt;0)
  *                        │
  *                        └─ per-topic synchronized(topicLock)
  *                                   └─ onUpdate() → ConnectorListener.onUpdate(...)

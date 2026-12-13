@@ -472,26 +472,12 @@ public class App {
      * runs without one (e.g. launched via {@code javaw.exe} or a service wrapper).
      */
     private static void registerSignalHandlers() {
-        String[] signals = {"INT", "TERM"};
-
-
-        for (String sigName : signals) {
-            try {
-                sun.misc.Signal.handle(new sun.misc.Signal(sigName), signal -> {
-                    LogManager.getLogger(App.class)
-                            .info("Received OS signal SIG{} – initiating graceful shutdown", sigName);
-                    onShutdown();
-                    // System.exit triggers the JVM shutdown hook as well; the
-                    // AtomicBoolean in onShutdown() guarantees it runs only once.
-                    System.exit(0);
-                });
-            } catch (IllegalArgumentException e) {
-                // Signal not supported on this platform – ignore silently
-            } catch (Exception e) {
-                LogManager.getLogger(App.class)
-                        .warn("Could not register SIG{} handler: {}", sigName, e.getMessage());
-            }
-        }
+        // The JVM runs shutdown hooks on SIGINT/SIGTERM (and Windows console close events),
+        // so no internal sun.misc.Signal API is needed. onShutdown() is idempotent.
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            LogManager.getLogger(App.class).info("JVM shutdown requested – initiating graceful shutdown");
+            onShutdown();
+        }, "app-shutdown-hook"));
     }
 
     /**

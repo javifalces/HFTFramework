@@ -92,7 +92,7 @@ public class ZeroMqConfiguration implements ConnectorConfiguration {
 	 *                  The directory is created automatically if absent.
 	 *                  <p>
 	 *                  NOTE: jeromq supports IPC on Windows only from version 0.5.0+.
-	 *                  With jeromq < 0.5.0 on Windows, use TCP instead.
+	 *                  With jeromq &lt; 0.5.0 on Windows, use TCP instead.
 	 */
 	public void setIpc(String directory) {
 		if (directory == null || directory.isEmpty()) {
