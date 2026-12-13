@@ -228,7 +228,8 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
      * Computes the effective urgency at the given time and returns the target order price.
      * <p>
      * effectiveUrgency = clamp(baseUrgency + timeFraction * (1 - baseUrgency) + adverseMidMovement, 0, 1)
-     * orderPrice = decisionMidPrice + effectiveUrgency * spread/2   (for buy)
+     * orderPrice = anchor + effectiveUrgency * spread/2   (for buy; mirrored for sell)
+     * where anchor is the current midprice (NONE, LIMIT_PRICE, MID) or this side's best (BEST).
      */
     private double computeOrderPrice(long nowMs) {
         long elapsed = nowMs - executionStartTimestampMs;
@@ -248,15 +249,18 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
         double adverseUrgencyBoost = midMovement / spread;
         effectiveUrgency = Math.min(effectiveUrgency + Math.max(adverseUrgencyBoost, 0.0), 1.0);
 
-        // Price = decision_mid + urgency * halfSpread (for buy, this moves toward bestAsk)
+        // Re-anchored to the live book so the order follows the market: this side's best for BEST, current mid otherwise
         double halfSpread = spread / 2.0;
+        boolean bestAnchor = modificationLimitMode == ModificationLimitMode.BEST;
         double targetPrice;
         boolean crossing;
         if (currentVerb == Verb.Buy) {
-            targetPrice = decisionMidPrice + effectiveUrgency * halfSpread;
+            double anchor = bestAnchor ? lastDepth.getBestBid() : currentMid;
+            targetPrice = anchor + effectiveUrgency * halfSpread;
             crossing = targetPrice >= lastDepth.getBestAsk();
         } else {
-            targetPrice = decisionMidPrice - effectiveUrgency * halfSpread;
+            double anchor = bestAnchor ? lastDepth.getBestAsk() : currentMid;
+            targetPrice = anchor - effectiveUrgency * halfSpread;
             crossing = targetPrice <= lastDepth.getBestBid();
         }
 

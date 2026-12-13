@@ -453,7 +453,7 @@ function formatER(er, ts) {
     const v = er.verb || '';
     return `<td>${fmtTs(ts || er.timestamp)}</td><td>${er.instrument || ''}</td>` +
         `<td><span class="badge ${sideClass(v)}">${v}</span></td>` +
-        `<td>${fmt(er.quantity, 6)}</td><td>${fmt(er.price)}</td><td>${er.executionReportStatus || ''}</td>`;
+        `<td>${fmt(er.quantity, 6)}</td><td>${fmt(er.price, pxDec(er.instrument))}</td><td>${er.executionReportStatus || ''}</td>`;
 }
 
 function formatOR(or, ts) {
@@ -461,7 +461,7 @@ function formatOR(or, ts) {
     const v = or.verb || '';
     return `<td>${fmtTs(ts || or.timestamp)}</td><td>${or.instrument || ''}</td>` +
         `<td><span class="badge ${sideClass(v)}">${v}</span></td>` +
-        `<td>${fmt(or.quantity, 6)}</td><td>${fmt(or.price)}</td><td>${or.orderRequestAction || ''}</td>`;
+        `<td>${fmt(or.quantity, 6)}</td><td>${fmt(or.price, pxDec(or.instrument))}</td><td>${or.orderRequestAction || ''}</td>`;
 }
 
 function prependRow(tbodyId, rowHtml) {
@@ -631,18 +631,18 @@ function updateTickerCard(instr, latestEntry) {
     const listId = 'ticker-' + safeId(instr);
     const list = document.getElementById(listId);
     if (!list) return;
-    const row = makeTickerRow(latestEntry);
+    const row = makeTickerRow(latestEntry, instr);
     list.insertBefore(row, list.firstChild);
     while (list.children.length > MAX_TICKER_ROWS) list.removeChild(list.lastChild);
 }
 
-function makeTickerRow(entry) {
+function makeTickerRow(entry, instr) {
     const div = document.createElement('div');
     const tradeClass = entry.verb ? ('trade-' + entry.verb.toLowerCase()) : '';
     div.className = 'ticker-row ' + tradeClass + (entry.isAlgo ? ' algo-trade' : '');
     div.innerHTML =
         `<span class="ticker-ts">${fmtTs(entry.ts)}</span>` +
-        `<span class="ticker-price">${fmt(entry.price)}</span>` +
+        `<span class="ticker-price">${fmt(entry.price, pxDec(instr))}</span>` +
         `<span class="ticker-qty">${fmtQty(entry.qty)}</span>`;
     return div;
 }
@@ -727,7 +727,7 @@ function buildInstrCard(instr) {
     hdr.innerHTML =
         `<span class="instr-name">${instr}</span>` +
         `<span class="instr-meta" id="instr-meta-${sid}">` +
-        (spread != null ? `Spread: ${fmt(spread)} &nbsp; Mid: ${fmt(mid)}` : '') +
+        (spread != null ? `Spread: ${fmt(spread, pxDec(instr))} &nbsp; Mid: ${fmt(mid, pxDec(instr))}` : '') +
         `</span>`;
     card.appendChild(hdr);
 
@@ -763,7 +763,7 @@ function buildInstrCard(instr) {
 
     const existing = tickerMap[instr] || [];
     const listEl = tickerSide.querySelector('.ticker-list');
-    existing.forEach(e => listEl.appendChild(makeTickerRow(e)));
+    existing.forEach(e => listEl.appendChild(makeTickerRow(e, instr)));
 
     return card;
 }
@@ -784,7 +784,7 @@ function renderOBBook(instr) {
     const mid = (bestAsk != null && bestBid != null) ? ((bestAsk + bestBid) / 2) : null;
     const metaEl = document.getElementById('instr-meta-' + sid);
     if (metaEl) metaEl.innerHTML = spread != null
-        ? `Spread: ${fmt(spread)} &nbsp; Mid: ${fmt(mid)}`
+        ? `Spread: ${fmt(spread, pxDec(instr))} &nbsp; Mid: ${fmt(mid, pxDec(instr))}`
         : '';
 }
 
@@ -810,7 +810,7 @@ function populateBook(sid, depth) {
             const tr = document.createElement('tr');
             tr.className = 'bid-row' + (hasAlgo ? ' algo-level' : '');
             tr.innerHTML =
-                `<td class="ob-price">${fmt(price)}</td>` +
+                `<td class="ob-price">${fmt(price, depth.priceDecimals)}</td>` +
                 `<td>${qty != null ? fmtQty(qty) : '–'}</td>` +
                 `<td class="ob-bar-cell"><div class="ob-bar bid-bar" style="width:${barPct}%"></div></td>`;
             bidsBody.appendChild(tr);
@@ -832,7 +832,7 @@ function populateBook(sid, depth) {
             tr.innerHTML =
                 `<td class="ob-bar-cell"><div class="ob-bar ask-bar" style="width:${barPct}%"></div></td>` +
                 `<td>${qty != null ? fmtQty(qty) : '–'}</td>` +
-                `<td class="ob-price">${fmt(price)}</td>`;
+                `<td class="ob-price">${fmt(price, depth.priceDecimals)}</td>`;
             asksBody.appendChild(tr);
         }
     }

@@ -1605,7 +1605,7 @@ function renderInlineOrderbook(sid, instr) {
     const bestBid0 = depth.bids?.[0];
     const spread0 = (bestAsk0 != null && bestBid0 != null) ? (bestAsk0 - bestBid0) : null;
     const mid0 = (bestAsk0 != null && bestBid0 != null) ? ((bestAsk0 + bestBid0) / 2) : null;
-    metaDiv.innerHTML = spread0 != null ? `Spread: ${fmt(spread0)} &nbsp; Mid: ${fmt(mid0)}` : '';
+    metaDiv.innerHTML = spread0 != null ? `Spread: ${fmt(spread0, pxDec(instr))} &nbsp; Mid: ${fmt(mid0, pxDec(instr))}` : '';
     wrapper.appendChild(metaDiv);
 
     // Reuse the same ob-book-side layout as the OB tab (iob- prefix for unique IDs)
@@ -1703,7 +1703,7 @@ function populateInlineBook(sid, depth, instr) {
             const tr = document.createElement('tr');
             tr.className = 'ask-row my-order off-book';
             tr.innerHTML =
-                `<td>${fmt(o.price)}</td><td>–</td>` +
+                `<td>${fmt(o.price, pxDec(instr))}</td><td>–</td>` +
                 `<td class="ob-bar-cell"></td><td>● MY ${fmtQty(rem)}</td>`;
             asksBody.appendChild(tr);
         });
@@ -1744,7 +1744,7 @@ function populateInlineBook(sid, depth, instr) {
                 (hasMyOrder ? ' algo-level my-order' : '') +
                 (!isMarket ? ' off-book' : '');
             tr.innerHTML =
-                `<td>${fmt(price)}</td><td>${qty != null ? fmtQty(qty) : '–'}</td>` +
+                `<td>${fmt(price, pxDec(instr))}</td><td>${qty != null ? fmtQty(qty) : '–'}</td>` +
                 `<td class="ob-bar-cell"><div class="ob-bar ask-bar" style="width:${barPct}%"></div></td>` +
                 `<td>${labelParts.join(', ')}</td>`;
             asksBody.appendChild(tr);
@@ -1780,7 +1780,7 @@ function populateInlineBook(sid, depth, instr) {
                 `<td>● MY ${fmtQty(rem)}</td>` +
                 `<td class="ob-bar-cell"></td>` +
                 `<td>–</td>` +
-                `<td>${fmt(o.price)}</td>`;
+                `<td>${fmt(o.price, pxDec(instr))}</td>`;
             bidsBody.appendChild(tr);
         });
 
@@ -1823,7 +1823,7 @@ function populateInlineBook(sid, depth, instr) {
                 `<td>${labelParts.join(', ')}</td>` +
                 `<td class="ob-bar-cell"><div class="ob-bar bid-bar" style="width:${barPct}%"></div></td>` +
                 `<td>${qty != null ? fmtQty(qty) : '–'}</td>` +
-                `<td>${fmt(price)}</td>`;
+                `<td>${fmt(price, pxDec(instr))}</td>`;
             bidsBody.appendChild(tr);
         });
     }
@@ -1835,7 +1835,7 @@ function populateInlineBook(sid, depth, instr) {
         const bestBid = depth.bids?.[0];
         const spread = (bestAsk != null && bestBid != null) ? (bestAsk - bestBid) : null;
         const mid = (bestAsk != null && bestBid != null) ? ((bestAsk + bestBid) / 2) : null;
-        metaEl.innerHTML = spread != null ? `Spread: ${fmt(spread)} &nbsp; Mid: ${fmt(mid)}` : '';
+        metaEl.innerHTML = spread != null ? `Spread: ${fmt(spread, pxDec(instr))} &nbsp; Mid: ${fmt(mid, pxDec(instr))}` : '';
     }
 }
 
@@ -2230,7 +2230,7 @@ function formatTradeER(er, ts) {
     const qtyVal = lastQty !== '' ? lastQty : 0;
     return `<td>${fmtTs(ts || er.timestampCreation)}</td><td>${er.instrument || ''}</td>` +
         `<td><span class="badge ${sideClass(v)}">${v}</span></td>` +
-        `<td>${qtyDisplay}</td><td>${fmt(er.price)}</td>` +
+        `<td>${qtyDisplay}</td><td>${fmt(er.price, pxDec(er.instrument))}</td>` +
         `<td><span class="badge ${statusClass}">${status}</span></td>` +
         `<td><button class="btn-action btn-close-trade" onclick="closeTradeAction(${instrJson},${verbJson},${qtyVal})">× Close</button></td>`;
 }
@@ -2382,7 +2382,7 @@ function onExecutionReport(msg) {
         const fillQty = er.lastQuantity || er.quantityFill || er.quantity;
         showToast(
             `${sideEmoji} FILL ${verb.toUpperCase()}  ${er.instrument}`,
-            `Price: ${fmt(er.price)} &nbsp; Qty: ${fmt(fillQty, 4)} &nbsp; ${er.executionReportStatus}`,
+            `Price: ${fmt(er.price, pxDec(er.instrument))} &nbsp; Qty: ${fmt(fillQty, 4)} &nbsp; ${er.executionReportStatus}`,
             toastKind
         );
         playTradeSound();
@@ -2493,7 +2493,7 @@ function renderLiveOrders() {
                 `<td>${o.instrument || ''}</td>` +
                 `<td style="font-size:11px;font-family:monospace">${clOrdIdDisplay}</td>` +
                 `<td><span class="badge ${sideClass(verb)}">${verb}</span></td>` +
-                `<td>${fmt(o.price)}</td>` +
+                `<td>${fmt(o.price, pxDec(o.instrument))}</td>` +
                 `<td>${fmt(qty, 6)}</td>` +
                 `<td>${fmt(filled, 6)}</td>` +
                 `<td>${fmt(remaining, 6)}</td>` +
@@ -2926,19 +2926,19 @@ function updateTickerCard(instr, latestEntry) {
     const listId = 'ticker-' + safeId(instr);
     const list = document.getElementById(listId);
     if (!list) return;
-    const row = makeTickerRow(latestEntry);
+    const row = makeTickerRow(latestEntry, instr);
     list.insertBefore(row, list.firstChild);
     const limit = getObTradesShown();
     while (list.children.length > limit) list.removeChild(list.lastChild);
 }
 
-function makeTickerRow(entry) {
+function makeTickerRow(entry, instr) {
     const div = document.createElement('div');
     const tradeClass = entry.verb ? ('trade-' + entry.verb.toLowerCase()) : '';
     div.className = 'ticker-row ' + tradeClass + (entry.isAlgo ? ' algo-trade' : '');
     div.innerHTML =
         `<span class="ticker-ts">${fmtTs(entry.ts)}</span>` +
-        `<span class="ticker-price">${fmt(entry.price)}</span>` +
+        `<span class="ticker-price">${fmt(entry.price, pxDec(instr))}</span>` +
         `<span class="ticker-qty">${fmtQty(entry.qty)}</span>`;
     return div;
 }
@@ -3036,7 +3036,7 @@ function buildInstrCard(instr) {
     hdr.innerHTML =
         `<span class="instr-name">${instr}</span>` +
         `<span class="instr-meta" id="instr-meta-${sid}">` +
-        (spread != null ? `Spread: ${fmt(spread)} &nbsp; Mid: ${fmt(mid)}` : '') +
+        (spread != null ? `Spread: ${fmt(spread, pxDec(instr))} &nbsp; Mid: ${fmt(mid, pxDec(instr))}` : '') +
         `</span>`;
     card.appendChild(hdr);
 
@@ -3073,7 +3073,7 @@ function buildInstrCard(instr) {
     const existing = tickerMap[instr] || [];
     const listEl = tickerSide.querySelector('.ticker-list');
     const tradesLimit = getObTradesShown();
-    existing.slice(0, tradesLimit).forEach(e => listEl.appendChild(makeTickerRow(e)));
+    existing.slice(0, tradesLimit).forEach(e => listEl.appendChild(makeTickerRow(e, instr)));
 
     return card;
 }
@@ -3093,7 +3093,7 @@ function renderOBBook(instr) {
     const spread = (bestAsk != null && bestBid != null) ? (bestAsk - bestBid) : null;
     const mid = (bestAsk != null && bestBid != null) ? ((bestAsk + bestBid) / 2) : null;
     const metaEl = document.getElementById('instr-meta-' + sid);
-    if (metaEl) metaEl.innerHTML = spread != null ? `Spread: ${fmt(spread)} &nbsp; Mid: ${fmt(mid)}` : '';
+    if (metaEl) metaEl.innerHTML = spread != null ? `Spread: ${fmt(spread, pxDec(instr))} &nbsp; Mid: ${fmt(mid, pxDec(instr))}` : '';
 }
 
 function populateBook(sid, depth, instr) {
@@ -3148,7 +3148,7 @@ function populateBook(sid, depth, instr) {
             const tr = document.createElement('tr');
             tr.className = 'ask-row my-order off-book';
             tr.innerHTML =
-                `<td>${fmt(o.price)}</td><td>–</td>` +
+                `<td>${fmt(o.price, pxDec(instr))}</td><td>–</td>` +
                 `<td class="ob-bar-cell"></td><td>● MY ${fmtQty(rem)}</td>`;
             asksBody.appendChild(tr);
         });
@@ -3189,7 +3189,7 @@ function populateBook(sid, depth, instr) {
                 (hasMyOrder ? ' algo-level my-order' : '') +
                 (!isMarket ? ' off-book' : '');
             tr.innerHTML =
-                `<td>${fmt(price)}</td><td>${qty != null ? fmtQty(qty) : '–'}</td>` +
+                `<td>${fmt(price, pxDec(instr))}</td><td>${qty != null ? fmtQty(qty) : '–'}</td>` +
                 `<td class="ob-bar-cell"><div class="ob-bar ask-bar" style="width:${barPct}%"></div></td>` +
                 `<td>${labelParts.join(', ')}</td>`;
             asksBody.appendChild(tr);
@@ -3225,7 +3225,7 @@ function populateBook(sid, depth, instr) {
                 `<td>● MY ${fmtQty(rem)}</td>` +
                 `<td class="ob-bar-cell"></td>` +
                 `<td>–</td>` +
-                `<td>${fmt(o.price)}</td>`;
+                `<td>${fmt(o.price, pxDec(instr))}</td>`;
             bidsBody.appendChild(tr);
         });
 
@@ -3268,7 +3268,7 @@ function populateBook(sid, depth, instr) {
                 `<td>${labelParts.join(', ')}</td>` +
                 `<td class="ob-bar-cell"><div class="ob-bar bid-bar" style="width:${barPct}%"></div></td>` +
                 `<td>${qty != null ? fmtQty(qty) : '–'}</td>` +
-                `<td>${fmt(price)}</td>`;
+                `<td>${fmt(price, pxDec(instr))}</td>`;
             bidsBody.appendChild(tr);
         });
     }

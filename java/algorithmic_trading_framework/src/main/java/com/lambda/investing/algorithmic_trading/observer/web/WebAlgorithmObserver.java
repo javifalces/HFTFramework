@@ -7,6 +7,7 @@ import com.lambda.investing.algorithmic_trading.AlgorithmProvider;
 import com.lambda.investing.algorithmic_trading.pnl_calculation.MultiAlgoPortfolioAggregator;
 import com.lambda.investing.algorithmic_trading.pnl_calculation.PnlSnapshot;
 import com.lambda.investing.algorithmic_trading.pnl_calculation.PortfolioSnapshot;
+import com.lambda.investing.model.asset.Instrument;
 import com.lambda.investing.model.market_data.Depth;
 import com.lambda.investing.model.market_data.Trade;
 import com.lambda.investing.model.trading.ExecutionReport;
@@ -758,6 +759,10 @@ public class WebAlgorithmObserver implements AlgorithmObserver {
         m.put("asksQty",    depth.getAsksQuantities());
         m.put("bidLevels",  depth.getBidLevels());
         m.put("askLevels",  depth.getAskLevels());
+        Instrument instrument = Instrument.getInstrument(depth.getInstrument());
+        if (instrument != null) {
+            m.put("priceDecimals", instrument.getNumberDecimalsPrice());
+        }
         // bidsAlgorithmInfo / asksAlgorithmInfo are only populated during backtests
         if (depth.getBidsAlgorithmInfo() != null) {
             m.put("bidsAlgoInfo", depth.getBidsAlgorithmInfo());

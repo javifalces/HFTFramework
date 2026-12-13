@@ -16,6 +16,11 @@ function fmt(n, d) {
     return Number(n).toLocaleString(undefined, {minimumFractionDigits: d ?? 4, maximumFractionDigits: d ?? 4});
 }
 
+/** Price decimals for an instrument (derived from its priceTick by the server); undefined -> fmt default. */
+function pxDec(instr) {
+    return (typeof depthMap !== 'undefined' && instr != null) ? depthMap[instr]?.priceDecimals : undefined;
+}
+
 /** Compact volume format: >= 1,000 -> K, >= 1,000,000 -> M (and B for >= 1e9). */
 function fmtQty(n, d) {
     if (n == null || n === '' || isNaN(+n)) return '–';
