@@ -251,13 +251,24 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
         // Price = decision_mid + urgency * halfSpread (for buy, this moves toward bestAsk)
         double halfSpread = spread / 2.0;
         double targetPrice;
+        boolean crossing;
         if (currentVerb == Verb.Buy) {
             targetPrice = decisionMidPrice + effectiveUrgency * halfSpread;
-            // Clamp: do not pay more than the modification limit (default bestAsk + 1 tick)
-            targetPrice = Math.min(targetPrice, getPriceBoundary());
+            crossing = targetPrice >= lastDepth.getBestAsk();
         } else {
             targetPrice = decisionMidPrice - effectiveUrgency * halfSpread;
-            // Clamp: do not sell below the modification limit (default bestBid - 1 tick)
+            crossing = targetPrice <= lastDepth.getBestBid();
+        }
+
+        if (crossing) {
+            // Calculated price crosses the spread: send it as is and let the engine execute aggressively
+            logger.info("{} {} IS calculated price {} crosses the spread (bid={} ask={}) -> sending aggressive, boundary {} not applied",
+                    getCurrentTime(), instrument, instrument.roundPrice(targetPrice),
+                    lastDepth.getBestBid(), lastDepth.getBestAsk(), getPriceBoundary());
+        } else if (currentVerb == Verb.Buy) {
+            // Passive: boundary is the most aggressive price allowed while waiting to be filled
+            targetPrice = Math.min(targetPrice, getPriceBoundary());
+        } else {
             targetPrice = Math.max(targetPrice, getPriceBoundary());
         }
 
