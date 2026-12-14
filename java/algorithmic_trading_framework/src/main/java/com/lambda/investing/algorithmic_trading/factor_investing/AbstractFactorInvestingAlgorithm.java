@@ -66,6 +66,23 @@ public abstract class AbstractFactorInvestingAlgorithm extends Algorithm impleme
      * of an instrument on {@link #onWeightsUpdate(long, Map)}. Defaults to 0.0 (always update).
      */
     protected double weightChangeTolerance = 0.0;
+
+    private static final double WEIGHT_EPSILON = 1E-9;
+
+    /**
+     * Rounds to 2 decimals, first removing float noise so exact half steps (0.085) round consistently.
+     */
+    static double roundWeight(double rawWeight) {
+        double denoised = Math.round(rawWeight * 1E9) / 1E9;
+        return Math.round(denoised * 100.0) / 100.0;
+    }
+
+    /**
+     * Float-safe: a change equal to the tolerance (e.g. 0.09-0.08 vs 0.01) is NOT below it.
+     */
+    static boolean isWeightChangeBelowTolerance(double weight, double lastWeight, double tolerance) {
+        return Math.abs(weight - lastWeight) < tolerance - WEIGHT_EPSILON;
+    }
     protected Map<String, Double> instrumentPkToLastWeight = new ConcurrentHashMap<>();
 
     /**
@@ -573,10 +590,10 @@ public abstract class AbstractFactorInvestingAlgorithm extends Algorithm impleme
             for (String instrumentPk : instrumentPkWeights.keySet().stream().sorted().toList()) {
                 try {
                     Instrument instrument = Instrument.getInstrument(instrumentPk);
-                    double weight = Math.round(instrumentPkWeights.get(instrumentPk) * 100.0) / 100.0;
+                    double weight = roundWeight(instrumentPkWeights.get(instrumentPk));
 
                     Double lastWeight = instrumentPkToLastWeight.get(instrumentPk);
-                    if (lastWeight != null && Math.abs(weight - lastWeight) < weightChangeTolerance) {
+                    if (lastWeight != null && isWeightChangeBelowTolerance(weight, lastWeight, weightChangeTolerance)) {
                         logger.info("not updating {} : weight change {} -> {} is below tolerance {} -> skip it",
                                 instrumentPk, lastWeight, weight, weightChangeTolerance);
                         if (!isBacktest) {

@@ -155,11 +155,13 @@ public class ImplementationShortfallExecutorTest extends AbstractExecutorTest {
         executor.onDepthUpdate(initialDepth);
         executor.increasePosition(timeService.getCurrentTimestamp(), Verb.Buy, TOTAL_QTY, BEST_ASK);
 
-        OrderRequest order = tradingEngine.getLastSentOrder();
-        ExecutionReport rejected = createRejectedReport(order.getClientOrderId(), "InsufficientFunds");
-        executor.onExecutionReportUpdate(rejected);
+        for (int i = 0; i <= ImplementationShortfallExecutor.DEFAULT_MAX_REJECT_RETRIES; i++) {
+            Assert.assertTrue("execution should retry until max rejects", executor.isExecuting());
+            OrderRequest order = tradingEngine.getLastSentOrder();
+            executor.onExecutionReportUpdate(createRejectedReport(order.getClientOrderId(), "InsufficientFunds"));
+        }
 
-        Assert.assertFalse("execution should end on Rejected", executor.isExecuting());
+        Assert.assertFalse("execution should end after max Rejected retries", executor.isExecuting());
     }
 
     // ------------------------------------------------------------------

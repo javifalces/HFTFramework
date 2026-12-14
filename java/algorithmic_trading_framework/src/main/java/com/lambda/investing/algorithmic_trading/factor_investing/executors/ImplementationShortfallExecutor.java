@@ -64,6 +64,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
     private long completedExecutions;
     private long totalExecutionDurationMs;
     private int modifyCount;
+    private boolean modifiesDisabled;
 
     public static final int DEFAULT_MAX_REJECT_RETRIES = 3;
     private int maxRejectRetries = DEFAULT_MAX_REJECT_RETRIES;
@@ -194,6 +195,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
                 lastDepth.getBestBid(), lastDepth.getBestAsk(), lastDepth.getMidPrice(),
                 totalDurationMs, timeoutIsExecutingMs, avgExecutionTimeDescription());
         modifyCount = 0;
+        modifiesDisabled = false;
         rejectRetryCount = 0;
         lastRequestModifiedId = null;
         marketForced = false;
@@ -357,17 +359,26 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
             totalFilledQuantity += lastQty;
             totalFilledValue += executionReport.getPrice() * lastQty;
 
-            logger.info("{} {} IS CF {}@{} decisionMid={} IS={} ticks",
+            logger.info("{} {} IS CF {}@{} decisionMid={} IS={} ticks (positive = adverse)",
                     getCurrentTime(), instrument,
                     executionReport.getQuantityFill(), executionReport.getPrice(),
                     decisionMidPrice,
-                    (executionReport.getPrice() - decisionMidPrice) / instrument.getPriceTick());
+                    (currentVerb == Verb.Sell ? -1.0 : 1.0)
+                            * (executionReport.getPrice() - decisionMidPrice) / instrument.getPriceTick());
             finishWithStatus(ExecutionReportStatus.CompletelyFilled);
         }
 
         if (status == ExecutionReportStatus.Rejected) {
             if (rejectRetryCount < maxRejectRetries) {
                 retryAfterReject(executionReport);
+            } else if (lastRequestModifiedId != null && !marketForced) {
+                // the order we tried to modify may still be live: keep it (no more modifies) until the deadline
+                logger.warn("{} {} IS REJECTED: {} -> max retries {} reached, keeping previous order {} live without further modifies",
+                        getCurrentTime(), instrument, executionReport.getRejectReason(), maxRejectRetries,
+                        lastRequestModifiedId);
+                activeClientOrderId = lastRequestModifiedId;
+                activeConfirmedClientOrderId = lastRequestModifiedId;
+                modifiesDisabled = true;
             } else {
                 logger.warn("{} {} IS REJECTED: {} -> max retries {} reached, giving up", getCurrentTime(),
                         instrument, executionReport.getRejectReason(), maxRejectRetries);
@@ -392,12 +403,12 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
         long now = timeService.getCurrentTimestamp();
         double newPrice = computeOrderPrice(now);
 
-        // Modify order only if price has changed by at least one tick (use tick-integer comparison to avoid float errors)
+        // Only modify against a broker-confirmed order: modifying an unacknowledged id caused
+        // "can't cancel previous order" rejections and thousands of modifies per order.
         long newPriceTicks = Math.round(newPrice / instrument.getPriceTick());
         long activePriceTicks = Math.round(activeOrderPrice / instrument.getPriceTick());
-        if (Math.abs(newPriceTicks - activePriceTicks) >= 1) {
-            String idToModify = (activeConfirmedClientOrderId != null)
-                    ? activeConfirmedClientOrderId : activeClientOrderId;
+        if (!modifiesDisabled && activeConfirmedClientOrderId != null && Math.abs(newPriceTicks - activePriceTicks) >= 1) {
+            String idToModify = activeConfirmedClientOrderId;
 
             OrderRequest modifyOrder = OrderRequest.modifyOrder(
                     depth.getTimestamp(), algorithmInfo, instrument,
