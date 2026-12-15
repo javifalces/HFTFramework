@@ -71,10 +71,13 @@ public abstract class AbstractFactorInvestingAlgorithm extends Algorithm impleme
 
     /**
      * Rounds to 2 decimals, first removing float noise so exact half steps (0.085) round consistently.
+     * Half steps round toward zero (symmetric for longs/shorts): keeps a dollar-neutral book neutral
+     * and never exceeds single-asset exposure caps (0.085 -> 0.08, -0.085 -> -0.08).
      */
     static double roundWeight(double rawWeight) {
         double denoised = Math.round(rawWeight * 1E9) / 1E9;
-        return Math.round(denoised * 100.0) / 100.0;
+        double rounded = java.math.BigDecimal.valueOf(denoised).setScale(2, RoundingMode.HALF_DOWN).doubleValue();
+        return rounded == 0.0 ? 0.0 : rounded;
     }
 
     /**
@@ -371,7 +374,7 @@ public abstract class AbstractFactorInvestingAlgorithm extends Algorithm impleme
         stopWeightsReportScheduler();
     }
 
-    private void startWeightsReportScheduler() {
+    private synchronized void startWeightsReportScheduler() {
         if (reportIntervalSeconds > 0) {
             if (weightsReportScheduler == null || weightsReportScheduler.isShutdown()) {
                 weightsReportScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -575,6 +578,11 @@ public abstract class AbstractFactorInvestingAlgorithm extends Algorithm impleme
         }
         pendingWeightsUpdate.set(null);
         lastWeightsUpdateTimestamp = System.currentTimeMillis();
+        //start() may run before market data is ready (isReady() false) and never start the scheduler;
+        //idempotent, so retry here once we know the algorithm is ready.
+        if (!isBacktest && !isPaper) {
+            startWeightsReportScheduler();
+        }
 
         //the very first onWeightsUpdate that passes weAreReady() is the initial calibration: every
         //instrument is a brand-new position, so we don't push-notify it; only later recalibrations are.

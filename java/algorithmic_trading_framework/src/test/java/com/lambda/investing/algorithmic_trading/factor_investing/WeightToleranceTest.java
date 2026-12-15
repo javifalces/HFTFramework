@@ -23,9 +23,21 @@ public class WeightToleranceTest {
 
     @Test
     public void roundingIsNoiseFree() {
-        assertEquals(0.09, AbstractFactorInvestingAlgorithm.roundWeight(0.085), 0.0);
-        assertEquals(0.09, AbstractFactorInvestingAlgorithm.roundWeight(0.08499999999999998), 0.0);
-        assertEquals(0.02, AbstractFactorInvestingAlgorithm.roundWeight(0.014999999999999996), 0.0);
+        assertEquals(0.08, AbstractFactorInvestingAlgorithm.roundWeight(0.085), 0.0);
+        assertEquals(0.08, AbstractFactorInvestingAlgorithm.roundWeight(0.08499999999999998), 0.0);
+        assertEquals(0.01, AbstractFactorInvestingAlgorithm.roundWeight(0.014999999999999996), 0.0);
         assertEquals(0.08, AbstractFactorInvestingAlgorithm.roundWeight(0.0849), 0.0);
+        assertEquals(0.09, AbstractFactorInvestingAlgorithm.roundWeight(0.0851), 0.0);
+    }
+
+    @Test
+    public void halfStepsRoundSymmetricallyTowardZero() {
+        double[] halves = {0.005, 0.015, 0.045, 0.065, 0.085};
+        for (double h : halves) {
+            assertEquals(0.0, AbstractFactorInvestingAlgorithm.roundWeight(h)
+                    + AbstractFactorInvestingAlgorithm.roundWeight(-h), 1E-12);
+        }
+        assertEquals(0.0, AbstractFactorInvestingAlgorithm.roundWeight(-0.005), 0.0);
+        assertTrue(1 / AbstractFactorInvestingAlgorithm.roundWeight(-0.005) > 0);
     }
 }

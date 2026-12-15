@@ -2026,6 +2026,16 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
 
             boolean isTrade = ExecutionReport.isTradeStatus(executionReport);
             if (isTrade) {
+                boolean isCompletelyFilled = executionReport.getExecutionReportStatus().equals(ExecutionReportStatus.CompletelyFilled);
+                if (isCompletelyFilled) {
+                    // dedupe BEFORE addTrade: a duplicated CF would otherwise double count position/pnl
+                    if (cfTradesProcessed.contains(executionReport.getClientOrderId())) {
+                        logger.warn("[{}] duplicated CompletelyFilled {} {} ignored", algorithmInfo,
+                                executionReport.getInstrument(), executionReport.getClientOrderId());
+                        return false;
+                    }
+                    cfTradesProcessed.offer(executionReport.getClientOrderId());
+                }
                 portfolioManager.addTrade(executionReport);//update position
 
                 if (slippageStatistics != null) {
@@ -2033,16 +2043,9 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
                 }
 
                 erTradesProcessed.offer(executionReport);
-                if (executionReport.getExecutionReportStatus().equals(ExecutionReportStatus.CompletelyFilled)) {
-                    if (cfTradesProcessed.contains(executionReport.getClientOrderId())) {
-                        //already processed
-                        return false;
-                    }
-                    cfTradesProcessed.offer(executionReport.getClientOrderId());
-                }
 
                 addToPersist(executionReport);
-                if (executionReport.getExecutionReportStatus().equals(ExecutionReportStatus.CompletelyFilled)) {
+                if (isCompletelyFilled) {
                     clientOrderIdLastCompletelyFillReceived.put(executionReport.getClientOrderId(), executionReport);
                 }
             }
@@ -2295,7 +2298,7 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
             }
             return onPosition(positions);
         }
-        if (header.endsWith(REQUESTED_PORTFOLIO_INFO)) {
+        if (header.startsWith(REQUESTED_PORTFOLIO_INFO + ".") || header.endsWith(REQUESTED_PORTFOLIO_INFO)) {
             Portfolio portfolio = fromJsonString(fromObject(message, String.class), Portfolio.class);
             if (isBacktest) {
                 return true;

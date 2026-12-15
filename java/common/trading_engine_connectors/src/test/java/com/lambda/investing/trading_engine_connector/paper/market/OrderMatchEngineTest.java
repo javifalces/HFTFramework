@@ -974,16 +974,47 @@ public class OrderMatchEngineTest {
 
 		Trade trade = createTrade(85, 2, Verb.Sell);
 		orderMatchEngine.refreshFillMarketTrade(trade);
-		Assert.assertNull(lastExecutionReportListen);
+		Assert.assertNull(lastExecutionReportListen);//consumes the queue ahead (qty 2)
 
-
-		orderMatchEngine.refreshFillMarketTrade(trade);
-		Assert.assertNull(lastExecutionReportListen);
-
+		//queue ahead is consumed by the previous trade, next trade reaches us
 		Trade trade1 = createTrade(85, 3, Verb.Sell);
 		orderMatchEngine.refreshFillMarketTrade(trade1);
         Assert.assertEquals(ExecutionReportStatus.CompletelyFilled, lastExecutionReportListen.getExecutionReportStatus());
 
+	}
+
+	@Test
+	public void cancelShrinkPositionDoesNotBreakFills() {
+		for (OrderMatchEngine.CancelShrinkPosition position : OrderMatchEngine.CancelShrinkPosition.values()) {
+			OrderMatchEngine.setCancelShrinkPosition(position);
+			setUp();
+			orderMatchEngine.refreshMarketMakerDepth(createDepth(85, 95, 4, 4));
+			orderMatchEngine.refreshMarketMakerDepth(createDepth(85, 95, 5, 4));//+1 queued
+			orderMatchEngine.orderRequest(createOrderRequest(85, 1, Verb.Buy));
+			orderMatchEngine.refreshMarketMakerDepth(createDepth(85, 95, 1, 4));//cancels ahead of us
+			lastExecutionReportListen = null;
+			orderMatchEngine.refreshFillMarketTrade(createTrade(85, 1, Verb.Sell));
+			Assert.assertNull(position.name(), lastExecutionReportListen);
+			orderMatchEngine.refreshFillMarketTrade(createTrade(85, 1, Verb.Sell));
+			Assert.assertEquals(position.name(), ExecutionReportStatus.CompletelyFilled,
+					lastExecutionReportListen.getExecutionReportStatus());
+		}
+		OrderMatchEngine.setCancelShrinkPosition(null);
+	}
+
+	@Test
+	public void smallTradesConsumeQueueAheadAndFill() {
+		lastExecutionReportListen = null;
+		orderMatchEngine.refreshMarketMakerDepth(createDepth(85, 95, 2, 2));
+		orderMatchEngine.orderRequest(createOrderRequest(85, 1, Verb.Buy));
+		lastExecutionReportListen = null;
+
+		orderMatchEngine.refreshFillMarketTrade(createTrade(85, 1, Verb.Sell));
+		Assert.assertNull(lastExecutionReportListen);
+		orderMatchEngine.refreshFillMarketTrade(createTrade(85, 1, Verb.Sell));
+		Assert.assertNull(lastExecutionReportListen);
+		orderMatchEngine.refreshFillMarketTrade(createTrade(85, 1, Verb.Sell));
+		Assert.assertEquals(ExecutionReportStatus.CompletelyFilled, lastExecutionReportListen.getExecutionReportStatus());
 	}
 
 }

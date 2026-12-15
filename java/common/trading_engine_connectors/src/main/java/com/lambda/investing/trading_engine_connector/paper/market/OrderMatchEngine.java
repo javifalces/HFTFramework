@@ -57,6 +57,20 @@ public class OrderMatchEngine extends OrderbookManager {
     private Depth lastDepthRefreshed = null;
     private static FilledReactionNextDepthEnum TRADE_REACTIVE_NEXT_DEPTH = FilledReactionNextDepthEnum.relative;
 
+    /**
+     * Where in the market maker queue ahead of us a real-book cancel/reduction is applied (relative mode)
+     */
+    public enum CancelShrinkPosition {head, tail, random}
+
+    private static volatile CancelShrinkPosition CANCEL_SHRINK_POSITION = CancelShrinkPosition.random;
+
+    private static final long RANDOM_SEED = 42L;//to be reproducible in backtest single threaded
+    private final Random cancelShrinkRandom = new Random(RANDOM_SEED);
+
+    public static void setCancelShrinkPosition(CancelShrinkPosition position) {
+        CANCEL_SHRINK_POSITION = position == null ? CancelShrinkPosition.random : position;
+    }
+
     public OrderMatchEngine(Orderbook orderbook, PaperTradingEngine paperTradingEngineConnector, String instrumentPk) {
         super(orderbook, paperTradingEngineConnector, instrumentPk);
         if (this.instrument != null && this.instrument.isFX()) {
@@ -119,6 +133,54 @@ public class OrderMatchEngine extends OrderbookManager {
         }
         for (Double price : pricesToRemove) {
             navigableMapTo.remove(price);
+        }
+    }
+
+    /**
+     * Relative mode: cancels/reductions in the real book reduce the market maker queue ahead of us,
+     * never below the real quantity at that level (trades already consumed part of it)
+     */
+    private void shrinkMarketMakerLevel(NavigableMap<Double, List<FastOrder>> side, double price, double realQty) {
+        List<FastOrder> ordersInLevel = side.get(price);
+        if (ordersInLevel == null) {
+            return;
+        }
+        double mmQty = 0.0;
+        for (FastOrder order : ordersInLevel) {
+            if (order.algorithm.equalsIgnoreCase(MARKET_MAKER_ALGORITHM_INFO)) {
+                mmQty += order.qty;
+            }
+        }
+        double excess = mmQty - Math.max(realQty, 0.0);
+        if (excess <= 0) {
+            return;
+        }
+        List<FastOrder> mmOrders = new ArrayList<>();
+        for (FastOrder order : ordersInLevel) {
+            if (order.algorithm.equalsIgnoreCase(MARKET_MAKER_ALGORITHM_INFO)) {
+                mmOrders.add(order);
+            }
+        }
+        while (excess > 0 && !mmOrders.isEmpty()) {
+            int index;
+            switch (CANCEL_SHRINK_POSITION) {
+                case head:
+                    index = 0;
+                    break;
+                case tail:
+                    index = mmOrders.size() - 1;
+                    break;
+                default:
+                    index = cancelShrinkRandom.nextInt(mmOrders.size());
+            }
+            FastOrder order = mmOrders.get(index);
+            double reduce = Math.min(order.qty, excess);
+            order.qty -= reduce;
+            excess -= reduce;
+            if (order.qty <= 0) {
+                mmOrders.remove(index);
+                ordersInLevel.remove(order);
+            }
         }
     }
 
@@ -215,6 +277,7 @@ public class OrderMatchEngine extends OrderbookManager {
                     //difference in qty
                     double newQty = bidsQty[level];
                     double oldQty = lastDepthRefreshed.getBidVolume(order.price);
+                    shrinkMarketMakerLevel(bidSide, order.price, newQty);
                     double deltaQty = newQty - oldQty;
                     if (deltaQty <= 0) {
                         continue;
@@ -243,6 +306,7 @@ public class OrderMatchEngine extends OrderbookManager {
                     //difference in qty
                     double newQty = asksQty[level];
                     double oldQty = lastDepthRefreshed.getAskVolume(order.price);
+                    shrinkMarketMakerLevel(askSide, order.price, newQty);
                     double deltaQty = newQty - oldQty;
                     if (deltaQty <= 0) {
                         continue;
@@ -353,7 +417,13 @@ public class OrderMatchEngine extends OrderbookManager {
                             FastOrder orderInLevel = orderIterator.next();
 
                             if (orderInLevel.algorithm.equalsIgnoreCase(MARKET_MAKER_ALGORITHM_INFO)) {
-                                qtyTrade -= orderInLevel.qty;
+                                //the trade consumes the queue ahead of us
+                                double consumed = Math.min(orderInLevel.qty, qtyTrade);
+                                qtyTrade -= consumed;
+                                orderInLevel.qty -= consumed;
+                                if (orderInLevel.qty <= 0) {
+                                    orderIterator.remove();
+                                }
                                 continue;
                             }
 

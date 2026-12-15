@@ -135,9 +135,31 @@ public class LiveTradeReport implements AlgorithmObserver {
     public void onExecutionReportUpdate(String algorithmInfo, ExecutionReport executionReport) {
         // Only log execution reports that have trade status (CompletelyFilled or PartialFilled)
         if (ExecutionReport.isTradeStatus(executionReport)) {
+            String csvLine = executionReport.toCSVString();
+            if (isDuplicatedLine(csvLine)) {
+                tradeLogger.debug("duplicated trade row skipped {}", csvLine);
+                return;
+            }
             writeHeaderIfNeeded();
-            tradeLogger.info(executionReport.toCSVString());
+            tradeLogger.info(csvLine);
         }
+    }
+
+    private static final int MAX_RECENT_LINES = 512;
+    private final java.util.Set<String> recentLines = java.util.Collections.newSetFromMap(
+            new java.util.LinkedHashMap<String, Boolean>() {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) {
+                    return size() > MAX_RECENT_LINES;
+                }
+            });
+
+    /**
+     * The same fill may be notified more than once (identical row: same order id, status and quantities);
+     * a bounded window keeps the CSV one-row-per-fill without unbounded memory.
+     */
+    private synchronized boolean isDuplicatedLine(String csvLine) {
+        return !recentLines.add(csvLine);
     }
 
     // Empty implementations for other observer methods - we only care about execution reports

@@ -66,6 +66,14 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
     private int modifyCount;
     private boolean modifiesDisabled;
 
+    // Throttle: price chases on tiny-tick assets produced 1000+ modifies per 30 min order
+    public static final long DEFAULT_MIN_MODIFY_INTERVAL_MS = 1_000;
+    private long minModifyIntervalMs = DEFAULT_MIN_MODIFY_INTERVAL_MS;
+    private long lastModifyTimestampMs = Long.MIN_VALUE;
+
+    public void setMinModifyIntervalMs(long minModifyIntervalMs) {
+        this.minModifyIntervalMs = Math.max(0, minModifyIntervalMs);
+    }
     public static final int DEFAULT_MAX_REJECT_RETRIES = 3;
     private int maxRejectRetries = DEFAULT_MAX_REJECT_RETRIES;
     private int rejectRetryCount;
@@ -195,6 +203,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
                 lastDepth.getBestBid(), lastDepth.getBestAsk(), lastDepth.getMidPrice(),
                 totalDurationMs, timeoutIsExecutingMs, avgExecutionTimeDescription());
         modifyCount = 0;
+        lastModifyTimestampMs = Long.MIN_VALUE;
         modifiesDisabled = false;
         rejectRetryCount = 0;
         lastRequestModifiedId = null;
@@ -407,7 +416,9 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
         // "can't cancel previous order" rejections and thousands of modifies per order.
         long newPriceTicks = Math.round(newPrice / instrument.getPriceTick());
         long activePriceTicks = Math.round(activeOrderPrice / instrument.getPriceTick());
-        if (!modifiesDisabled && activeConfirmedClientOrderId != null && Math.abs(newPriceTicks - activePriceTicks) >= 1) {
+        boolean modifyThrottled = lastModifyTimestampMs != Long.MIN_VALUE && now - lastModifyTimestampMs < minModifyIntervalMs;
+        if (!modifiesDisabled && !modifyThrottled && activeConfirmedClientOrderId != null && Math.abs(newPriceTicks - activePriceTicks) >= 1) {
+            lastModifyTimestampMs = now;
             String idToModify = activeConfirmedClientOrderId;
 
             OrderRequest modifyOrder = OrderRequest.modifyOrder(
