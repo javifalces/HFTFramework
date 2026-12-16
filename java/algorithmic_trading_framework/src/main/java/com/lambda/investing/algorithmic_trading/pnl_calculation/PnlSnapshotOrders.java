@@ -136,8 +136,9 @@ public class PnlSnapshotOrders extends PnlSnapshot {
 		//check only for live trading
 		long currentTime = System.currentTimeMillis();
 		if (!isBacktest && !isPaper && (currentTime - executionReport.getTimestampCreation()) > 60 * 60 * 1000) {
-			logger.error(
-					"something is wrong a lot of time since execution report was sent! , more than 1 hour?   {}>{}",
+			logger.warn(
+					"execution report {} {} created more than 1 hour ago (order resting for a long time or delayed report)  now={} created={}",
+					executionReport.getClientOrderId(), executionReport.getExecutionReportStatus(),
 					new Date(currentTime), executionReport.getDateCreation());
 		}
 		//

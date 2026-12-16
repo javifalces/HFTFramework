@@ -342,7 +342,9 @@ public class OrderMatchEngine extends OrderbookManager {
     private ExecutionReport getExecutionReport(OrderRequest orderSent) {
         ExecutionReport executionReportOut = executionReportMap
                 .getOrDefault(orderSent.getClientOrderId(), new ExecutionReport(orderSent));
-        long timestamp = Math.max(lastTimestamp, orderSent.getTimestampBrokerConnector());
+        // creation time included: on an illiquid book lastTimestamp can be older than the order itself
+        long timestamp = Math.max(Math.max(lastTimestamp, orderSent.getTimestampBrokerConnector()),
+                orderSent.getTimestampCreation());
         executionReportOut.setTimestampCreation(timestamp);//add more time
         executionReportOut.setTimestampBrokerConnector(System.currentTimeMillis());
         return executionReportOut;
@@ -458,7 +460,7 @@ public class OrderMatchEngine extends OrderbookManager {
                             if (executionReport.getQuantityFill() >= orderSent.getQuantity()) {
                                 executionReport.setExecutionReportStatus(ExecutionReportStatus.CompletelyFilled);
                             }
-                            executionReport.setTimestampCreation(lastTimestamp);
+                            executionReport.setTimestampCreation(Math.max(lastTimestamp, orderSent.getTimestampCreation()));
                             executionReport.setTimestampBrokerConnector(System.currentTimeMillis());
 
                             executionReportMap.put(executionReport.getClientOrderId(), executionReport);
