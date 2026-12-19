@@ -44,6 +44,15 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
     private static final long SAFETY_MARGIN_MS = 30_000;
     private final long totalDurationMs;
     private final double baseUrgency; // [0, 1]
+    private boolean verbose = false; // enables the per-tick "effectiveUrgency increased" log
+
+    public boolean isVerbose() {
+        return verbose;
+    }
+
+    public void setVerbose(boolean verbose) {
+        this.verbose = verbose;
+    }
 
     // Execution state
     private long executionStartTimestampMs;
@@ -302,7 +311,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
         double adverseUrgencyBoost = midMovement / spread;
         double effectiveUrgency = Math.min(timeUrgency + Math.max(adverseUrgencyBoost, 0.0), 1.0);
 
-        if (effectiveUrgency > baseUrgency) {
+        if (verbose && effectiveUrgency > baseUrgency) {
             String reason;
             if (adverseUrgencyBoost > 0.0 && timeUrgency > baseUrgency) {
                 reason = "time elapsed + adverse mid movement";
