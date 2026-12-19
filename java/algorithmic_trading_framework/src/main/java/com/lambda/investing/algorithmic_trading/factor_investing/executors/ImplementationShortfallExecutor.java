@@ -37,6 +37,57 @@ import lombok.Getter;
  *   <li>{@code baseUrgency} [0, 1]: 0 = initially very passive (arrival price), 1 = immediately aggressive.</li>
  *   <li>{@code totalDurationMs}: the execution must complete within this window.</li>
  * </ul>
+ *
+ * <h3>Price formula (default {@link ModificationLimitMode#NONE})</h3>
+ * <pre>
+ * timeFraction     = min(elapsedMs / totalDurationMs, 1)
+ * timeUrgency      = baseUrgency + timeFraction * (1 - baseUrgency)
+ * adverseBoost     = max(signedMidMove / spread, 0)     // buy: mid - decisionMid, sell: decisionMid - mid
+ * effectiveUrgency = min(timeUrgency + adverseBoost, 1)
+ * buy price        = currentMid + effectiveUrgency * spread
+ * sell price       = currentMid - effectiveUrgency * spread
+ * </pre>
+ * A price that reaches or crosses the opposite best (buy &gt;= ask, sell &lt;= bid) is sent as is, i.e. it
+ * executes aggressively; otherwise it is capped by the modification limit. At
+ * {@code elapsed >= totalDurationMs} the passive order is cancelled and a market order for the remaining
+ * quantity is sent, so the execution always completes. Modifications are sent only if the new price differs by at
+ * least one tick, at most once per {@code minModifyIntervalMs}, and only against a broker-confirmed order.
+ *
+ * <h3>Examples: baseUrgency = 0.1, totalDurationMs = 60000 (1 min)</h3>
+ * Book at decision time: bid 99.95, ask 100.05, mid 100.00, spread 0.10, tick 0.01, mode NONE.
+ * <p>
+ * <b>1. Static market, BUY</b> (mid and spread do not move; only time raises the urgency)
+ * <table border="1">
+ *   <caption>Static market, buy</caption>
+ *   <tr><th>elapsed</th><th>timeFraction</th><th>effectiveUrgency</th><th>order price</th><th>comment</th></tr>
+ *   <tr><td>0 s</td><td>0.00</td><td>0.100</td><td>100.01</td><td>passive, just above mid (below ask 100.05)</td></tr>
+ *   <tr><td>15 s</td><td>0.25</td><td>0.325</td><td>100.03</td><td>still passive, joins the spread</td></tr>
+ *   <tr><td>30 s</td><td>0.50</td><td>0.550</td><td>100.06</td><td>&gt;= ask: crosses, fills as aggressive</td></tr>
+ *   <tr><td>45 s</td><td>0.75</td><td>0.775</td><td>100.08</td><td>crossing, even more aggressive</td></tr>
+ *   <tr><td>60 s</td><td>1.00</td><td>1.000</td><td>100.10</td><td>deadline: cancel + market order for the remainder</td></tr>
+ * </table>
+ * <p>
+ * <b>2. Static market, SELL</b> (mirrored): 0 s -&gt; 99.99, 15 s -&gt; 99.97, 30 s -&gt; ~99.94 (crosses bid 99.95),
+ * 45 s -&gt; ~99.92, 60 s -&gt; 99.90 and market order.
+ * <p>
+ * <b>3. Adverse move, BUY at t = 0 s+</b>: the market rises to bid 99.98 / ask 100.08 / mid 100.03.
+ * adverseBoost = (100.03 - 100.00) / 0.10 = 0.3, so urgency = 0.1 + 0.3 = 0.4 and the price becomes
+ * 100.03 + 0.4 * 0.10 = 100.07 (instead of 100.01 + 0.03 following the mid). The order chases the market,
+ *  but is still below the new ask 100.08, so it remains passive. A mid rise of +0.09 or more (boost &gt;= 0.9, plus
+ * the base 0.1) caps urgency at 1.0 and the order is priced a full spread beyond the mid.
+ * <p>
+ * <b>4. Favourable move, BUY</b>: the market falls to mid 99.97 (bid 99.92 / ask 100.02). The boost is clamped
+ * to 0 (no negative urgency), so urgency stays 0.1 and the price is 99.97 + 0.1 * 0.10 = 99.98: the order simply
+ * follows the mid down and buys cheaper than the decision price.
+ * <p>
+ * <b>5. Adverse move combined with time, BUY</b>: at 30 s (timeUrgency 0.55) the mid is 100.02 (boost 0.2):
+ * urgency = 0.75, price = 100.02 + 0.75 * 0.10 = 100.095 -&gt; 100.10, which crosses the ask and fills at once.
+ * <p>
+ * <b>6. Limited modes</b>: with {@link ModificationLimitMode#BEST} the anchor is this side's best (bid 99.95 for a
+ * buy) and the price is {@code bid + urgency * (spread + tick)}; while passive it never exceeds the best bid
+ * (minus {@code ticksBeforeLimit} ticks), e.g. 99.95 at t = 0 s with 0 ticks. {@code LIMIT_PRICE} and {@code MID}
+ * bound a passive order by the caller's limit price and the current mid respectively, and use
+ * {@code |limitPrice - mid| + tick} (LIMIT_PRICE) or {@code spread + tick} (MID) as the maximum distance to travel.
  */
 public class ImplementationShortfallExecutor extends AbstractExecutor {
 
