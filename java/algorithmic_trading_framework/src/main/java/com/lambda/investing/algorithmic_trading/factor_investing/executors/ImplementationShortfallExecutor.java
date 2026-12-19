@@ -74,6 +74,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
     public void setMinModifyIntervalMs(long minModifyIntervalMs) {
         this.minModifyIntervalMs = Math.max(0, minModifyIntervalMs);
     }
+
     public static final int DEFAULT_MAX_REJECT_RETRIES = 3;
     private int maxRejectRetries = DEFAULT_MAX_REJECT_RETRIES;
     private int rejectRetryCount;
@@ -243,35 +244,27 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
      * where anchor is the current midprice (NONE, LIMIT_PRICE, MID) or this side's best (BEST).
      */
     private double computeOrderPrice(long nowMs) {
-        long elapsed = nowMs - executionStartTimestampMs;
-        double timeFraction = Math.min((double) elapsed / totalDurationMs, 1.0);
-
-        // Base urgency rises linearly toward 1.0 over the total duration
-        double effectiveUrgency = baseUrgency + timeFraction * (1.0 - baseUrgency);
-
-        // Adverse midprice movement adds extra urgency (normalised to half-spread units)
         double currentMid = lastDepth.getMidPrice();
         double spread = Math.max(lastDepth.getSpread(), instrument.getPriceTick());
-        double midMovement = currentMid - decisionMidPrice;
-        if (currentVerb == Verb.Sell) {
-            midMovement = -midMovement;
-        }
-        // Adverse movement (positive) maps to additional urgency
-        double adverseUrgencyBoost = midMovement / spread;
-        effectiveUrgency = Math.min(effectiveUrgency + Math.max(adverseUrgencyBoost, 0.0), 1.0);
+        double effectiveUrgency = computeEffectiveUrgency(nowMs, currentMid, spread);
 
         // Re-anchored to the live book so the order follows the market: this side's best for BEST, current mid otherwise
-        double halfSpread = spread / 2.0;
+        double maxSpreadTargetPrice = spread; // allow 1 tick beyond the spread to avoid being stuck at the best;
         boolean bestAnchor = modificationLimitMode == ModificationLimitMode.BEST;
+        maxSpreadTargetPrice = switch (modificationLimitMode) {
+            case LIMIT_PRICE -> Math.abs(limitPrice - currentMid) + instrument.getPriceTick();
+            case BEST, MID -> spread + instrument.getPriceTick();
+            default -> maxSpreadTargetPrice;
+        };
         double targetPrice;
         boolean crossing;
         if (currentVerb == Verb.Buy) {
             double anchor = bestAnchor ? lastDepth.getBestBid() : currentMid;
-            targetPrice = anchor + effectiveUrgency * halfSpread;
+            targetPrice = anchor + effectiveUrgency * maxSpreadTargetPrice;
             crossing = targetPrice >= lastDepth.getBestAsk();
         } else {
             double anchor = bestAnchor ? lastDepth.getBestAsk() : currentMid;
-            targetPrice = anchor - effectiveUrgency * halfSpread;
+            targetPrice = anchor - effectiveUrgency * maxSpreadTargetPrice;
             crossing = targetPrice <= lastDepth.getBestBid();
         }
 
@@ -288,6 +281,42 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
         }
 
         return instrument.roundPrice(targetPrice);
+    }
+
+    /**
+     * effectiveUrgency = clamp(baseUrgency + timeFraction * (1 - baseUrgency) + adverseMidMovement / spread, 0, 1).
+     * Logs the increase over baseUrgency and its reason.
+     */
+    private double computeEffectiveUrgency(long nowMs, double currentMid, double spread) {
+        long elapsed = nowMs - executionStartTimestampMs;
+        double timeFraction = Math.min((double) elapsed / totalDurationMs, 1.0);
+
+        // Base urgency rises linearly toward 1.0 over the total duration
+        double timeUrgency = baseUrgency + timeFraction * (1.0 - baseUrgency);
+
+        // Adverse midprice movement adds extra urgency (normalised to spread units)
+        double midMovement = currentMid - decisionMidPrice;
+        if (currentVerb == Verb.Sell) {
+            midMovement = -midMovement;
+        }
+        double adverseUrgencyBoost = midMovement / spread;
+        double effectiveUrgency = Math.min(timeUrgency + Math.max(adverseUrgencyBoost, 0.0), 1.0);
+
+        if (effectiveUrgency > baseUrgency) {
+            String reason;
+            if (adverseUrgencyBoost > 0.0 && timeUrgency > baseUrgency) {
+                reason = "time elapsed + adverse mid movement";
+            } else if (adverseUrgencyBoost > 0.0) {
+                reason = "adverse mid movement";
+            } else {
+                reason = "time elapsed";
+            }
+            logger.info("{} {} IS effectiveUrgency increased {} -> {} reason=[{}] timeFraction={} elapsed={} ms totalDuration={} ms timeUrgency={} adverseBoost={} (decisionMid={} currentMid={} spread={}) verb={}",
+                    getCurrentTime(), instrument, baseUrgency, effectiveUrgency, reason, timeFraction, elapsed,
+                    totalDurationMs, timeUrgency, adverseUrgencyBoost, decisionMidPrice, currentMid, spread,
+                    currentVerb);
+        }
+        return effectiveUrgency;
     }
 
     private void sendOrder(long timestamp, double qty, double price) {
