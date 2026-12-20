@@ -553,7 +553,7 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
             setSeed(this.seed);
         }
 
-        this.requestPositionScheduleSeconds = getParameterIntOrDefault(parameters, "requestPositionScheduleSeconds", 60);
+        this.requestPositionScheduleSeconds = getParameterIntOrDefault(parameters, "requestPositionScheduleSeconds", 60 * 15);//just in case every 15mins
         this.requestPositionTimeoutSeconds = getParameterIntOrDefault(parameters, "positionRequestTimeoutSeconds",
                 REQUESTED_POSITION_TIMEOUT_SECONDS_DEFAULT);
         this.portfolioSnapshotBroadcastIntervalMs = (long) getParameterDoubleOrDefault(parameters,
@@ -2293,9 +2293,12 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
                 positions.put((String) entry.getKey(), ((Number) entry.getValue()).doubleValue());
             }
 
-            if (!positions.isEmpty()) {
-                logger.info("[{}] received position from broker {}", getCurrentTime(), message);
-            }
+            StringBuilder positionsLog = new StringBuilder(Configuration.formatLog(
+                    "[{}] received position from broker ({} entries):", getCurrentTime(), positions.size()));
+            new TreeMap<>(positions).forEach((key, value) ->
+                    positionsLog.append("\n\t").append(key).append(" = ").append(value));
+            logger.info(positionsLog.toString());
+            System.out.println(positionsLog);
             return onPosition(positions);
         }
         if (header.startsWith(REQUESTED_PORTFOLIO_INFO + ".") || header.endsWith(REQUESTED_PORTFOLIO_INFO)) {

@@ -17,6 +17,12 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.dto.Order;
+import org.knowm.xchange.dto.account.AccountInfo;
+import org.knowm.xchange.dto.account.Balance;
+import org.knowm.xchange.dto.account.Wallet;
+
+import static com.lambda.investing.model.portfolio.Portfolio.REQUESTED_POSITION_INFO;
+import static com.lambda.investing.model.Util.toJsonString;
 import org.knowm.xchange.dto.trade.LimitOrder;
 import org.knowm.xchange.dto.trade.MarketOrder;
 
@@ -432,6 +438,63 @@ public class XChangeTradingEngine extends AbstractBrokerTradingEngine {
 		//		}
 		//not needed?
 
+	}
+
+	/**
+	 * Answers the {@code position} info request reading the real balances from the exchange account
+	 * (live trading only: paper trading is served by the PaperTradingEngine and demo trading must
+	 * not look at the real account). Nothing is published when the exchange can't be read, so the
+	 * algorithm never mistakes a failed request for a flat position.
+	 */
+	@Override
+	public void requestInfo(String info) {
+		super.requestInfo(info);
+		if (!info.endsWith(REQUESTED_POSITION_INFO) || isDemo) {
+			return;
+		}
+		Map<String, Double> positions = getPositionFromBroker();
+		if (positions == null) {
+			return;
+		}
+		notifyInfo(REQUESTED_POSITION_INFO, toJsonString(positions));
+	}
+
+	/**
+	 * @return base-currency balance (free + locked) per instrumentPk, or null if the exchange failed
+	 */
+	protected Map<String, Double> getPositionFromBroker() {
+		try {
+			AccountInfo accountInfo = brokerConnector.getStreamingExchange().getAccountService().getAccountInfo();
+			Map<String, Double> totalByCurrency = new HashMap<>();
+			for (Wallet wallet : accountInfo.getWallets().values()) {
+				for (Balance balance : wallet.getBalances().values()) {
+					if (balance.getCurrency() == null || balance.getTotal() == null) {
+						continue;
+					}
+					totalByCurrency.merge(normalizeCurrencyCode(balance.getCurrency().getCurrencyCode()),
+							balance.getTotal().doubleValue(), Double::sum);
+				}
+			}
+
+			Map<String, Double> positions = new HashMap<>();
+			for (Instrument instrument : instrumentSet) {
+				CurrencyPair pair = XChangeBrokerConnector.getCurrencyPair(instrument.getPrimaryKey());
+				if (pair == null) {
+					continue;
+				}
+				double total = totalByCurrency.getOrDefault(normalizeCurrencyCode(pair.getBase().getCurrencyCode()), 0.0);
+				positions.put(instrument.getPrimaryKey(), total);
+			}
+			return positions;
+		} catch (Exception e) {
+			logger.error("Error getting positions from the exchange account, maybe the API is down? ", e);
+			return null;
+		}
+	}
+
+	private static String normalizeCurrencyCode(String code) {
+		String upper = code.toUpperCase();
+		return upper.equals("XBT") ? "BTC" : upper;
 	}
 
 	public void setBrokerConnector() {
