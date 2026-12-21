@@ -682,8 +682,8 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
             this.algorithmConnectorConfiguration.getTradingEngineConnector().register(this.algorithmInfo, this);
             this.algorithmConnectorConfiguration.getMarketDataProvider().register(this);
 
-            //send request
-            requestInfo(this.algorithmInfo + "." + REQUESTED_POSITION_INFO);
+            //send request synchronously to get my position and wait for it to be received
+            requestUpdatePosition(true);//get my position initially
 
             algorithmState = AlgorithmState.INITIALIZED;
             if (isVerbose())

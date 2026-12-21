@@ -4,14 +4,42 @@ import info.bitrich.xchangestream.core.StreamingExchangeFactory;
 import info.bitrich.xchangestream.kraken.KrakenStreamingExchange;
 import lombok.Getter;
 import org.knowm.xchange.ExchangeFactory;
+import org.knowm.xchange.ExchangeSpecification;
 import org.knowm.xchange.kraken.KrakenExchange;
+import org.knowm.xchange.utils.nonce.CurrentTimeIncrementalNonceFactory;
+import si.mazi.rescu.SynchronizedValueFactory;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 @Getter public class KrakenBrokerConnector extends XChangeBrokerConnector {
 
 	private static Map<String, KrakenBrokerConnector> instances = new ConcurrentHashMap<>();
+
+	/**
+	 * XChange gives every Exchange object its own (final) nonce factory, and this connector uses two
+	 * of them for the same API key (REST {@code exchange} and {@code streamingExchange}, whose
+	 * websocket-token call is a private REST call). Each factory drifts ahead of the clock when
+	 * bursting, so the other one then sends a lower nonce and Kraken answers
+	 * {@code EAPI:Invalid nonce} (knowm/XChange#1347). Both must draw from ONE factory.
+	 */
+	private static final SynchronizedValueFactory<Long> SHARED_NONCE_FACTORY = new CurrentTimeIncrementalNonceFactory(
+			TimeUnit.MILLISECONDS);
+
+	public static class SharedNonceKrakenExchange extends KrakenExchange {
+		@Override
+		public SynchronizedValueFactory<Long> getNonceFactory() {
+			return SHARED_NONCE_FACTORY;
+		}
+	}
+
+	public static class SharedNonceKrakenStreamingExchange extends KrakenStreamingExchange {
+		@Override
+		public SynchronizedValueFactory<Long> getNonceFactory() {
+			return SHARED_NONCE_FACTORY;
+		}
+	}
 
 	/**
 	 * Each {@code KrakenBrokerConnector} owns its own {@code streamingExchange}/{@code exchange}
@@ -44,8 +72,8 @@ import java.util.concurrent.ConcurrentHashMap;
 	private KrakenBrokerConnector(String apiKey, String secretKey) {
 		this.apiKey = apiKey;//tGdJZa9Z7Yjxxxxx+4X63
 		this.secretKey = secretKey;//FL8iRtxhh9xxxx
-		streamingExchange = StreamingExchangeFactory.INSTANCE.createExchange(KrakenStreamingExchange.class);
-		exchange = ExchangeFactory.INSTANCE.createExchange(KrakenExchange.class);
+		streamingExchange = StreamingExchangeFactory.INSTANCE.createExchange(SharedNonceKrakenStreamingExchange.class);
+		exchange = ExchangeFactory.INSTANCE.createExchange(SharedNonceKrakenExchange.class);
 		marketDataService = exchange.getMarketDataService();
 
 		setPrivateAccountInfo();
@@ -68,7 +96,7 @@ import java.util.concurrent.ConcurrentHashMap;
 	}
 
 	@Override protected void setPrivateAccountInfo() {
-		exchangeSpecification = streamingExchange.getDefaultExchangeSpecification();
+		exchangeSpecification = new SharedNonceKrakenStreamingExchange().getDefaultExchangeSpecification();
 		exchangeSpecification.setUserName(userName);
 		exchangeSpecification.setApiKey(apiKey);
 		exchangeSpecification.setSecretKey(secretKey);
@@ -76,7 +104,11 @@ import java.util.concurrent.ConcurrentHashMap;
 		///recreate with api accounts
 		streamingExchange = (KrakenStreamingExchange) StreamingExchangeFactory.INSTANCE
 				.createExchange(exchangeSpecification);
-		exchange = ExchangeFactory.INSTANCE.createExchange(exchangeSpecification);
+		ExchangeSpecification restSpecification = new ExchangeSpecification(SharedNonceKrakenExchange.class);
+		restSpecification.setUserName(userName);
+		restSpecification.setApiKey(apiKey);
+		restSpecification.setSecretKey(secretKey);
+		exchange = ExchangeFactory.INSTANCE.createExchange(restSpecification);
 		marketDataService = exchange.getMarketDataService();
 
 	}
@@ -86,8 +118,8 @@ import java.util.concurrent.ConcurrentHashMap;
 		streamingExchange.disconnect();
 
 		connectWebsocket(lastInstrumentSetSubscribed);
-		streamingExchange = StreamingExchangeFactory.INSTANCE.createExchange(KrakenStreamingExchange.class);
-		exchange = ExchangeFactory.INSTANCE.createExchange(KrakenExchange.class);
+		streamingExchange = StreamingExchangeFactory.INSTANCE.createExchange(SharedNonceKrakenStreamingExchange.class);
+		exchange = ExchangeFactory.INSTANCE.createExchange(SharedNonceKrakenExchange.class);
 		marketDataService = exchange.getMarketDataService();
 
 	}

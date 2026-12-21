@@ -464,9 +464,29 @@ public class XChangeTradingEngine extends AbstractBrokerTradingEngine {
 	 */
 	protected Map<String, Double> getPositionFromBroker() {
 		try {
-			AccountInfo accountInfo = brokerConnector.getStreamingExchange().getAccountService().getAccountInfo();
+			AccountInfo accountInfo = null;
+			//private REST calls race with the websocket auth-token calls on the same API key, so Kraken
+			//can reject a nonce transiently; the next attempt gets a greater nonce.
+			for (int attempt = 1; accountInfo == null; attempt++) {
+				try {
+					synchronized (brokerConnector) {
+						accountInfo = brokerConnector.getExchange().getAccountService().getAccountInfo();
+					}
+				} catch (Exception e) {
+					if (!isNonceException(e) || attempt >= SUBSCRIBE_ER_MAX_ATTEMPTS) {
+						throw e;
+					}
+					logger.warn("nonce rejected getting account info (attempt {}/{}), retrying: {}", attempt,
+							SUBSCRIBE_ER_MAX_ATTEMPTS, describe(e));
+					sleepBeforeRetry();
+				}
+			}
 			Map<String, Double> totalByCurrency = new HashMap<>();
-			for (Wallet wallet : accountInfo.getWallets().values()) {
+			//Kraken reports the same balances under both "margin" and "spot" wallets: summing would double count
+			Collection<Wallet> wallets = accountInfo.getWallets().containsKey("spot") ?
+					Collections.singletonList(accountInfo.getWallets().get("spot")) :
+					accountInfo.getWallets().values();
+			for (Wallet wallet : wallets) {
 				for (Balance balance : wallet.getBalances().values()) {
 					if (balance.getCurrency() == null || balance.getTotal() == null) {
 						continue;
@@ -490,6 +510,14 @@ public class XChangeTradingEngine extends AbstractBrokerTradingEngine {
 			logger.error("Error getting positions from the exchange account, maybe the API is down? ", e);
 			return null;
 		}
+	}
+
+	private static String describe(Throwable throwable) {
+		StringBuilder sb = new StringBuilder();
+		for (Throwable c = throwable; c != null; c = c.getCause()) {
+			sb.append(c.getClass().getName()).append(": ").append(c.getMessage()).append(" <- ");
+		}
+		return sb.toString();
 	}
 
 	private static String normalizeCurrencyCode(String code) {
