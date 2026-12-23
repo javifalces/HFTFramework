@@ -473,12 +473,19 @@ public class XChangeTradingEngine extends AbstractBrokerTradingEngine {
 						accountInfo = brokerConnector.getExchange().getAccountService().getAccountInfo();
 					}
 				} catch (Exception e) {
-					if (!isNonceException(e) || attempt >= SUBSCRIBE_ER_MAX_ATTEMPTS) {
+					//nonce, rate-limit, timeouts and 5xx are transient on Kraken; bad credentials are not
+					if (e instanceof org.knowm.xchange.exceptions.ExchangeSecurityException
+							|| attempt >= SUBSCRIBE_ER_MAX_ATTEMPTS) {
 						throw e;
 					}
-					logger.warn("nonce rejected getting account info (attempt {}/{}), retrying: {}", attempt,
+					logger.warn("error getting account info (attempt {}/{}), retrying: {}", attempt,
 							SUBSCRIBE_ER_MAX_ATTEMPTS, describe(e));
-					sleepBeforeRetry();
+					try {
+						Thread.sleep(SUBSCRIBE_ER_RETRY_DELAY_MS * attempt);
+					} catch (InterruptedException ie) {
+						Thread.currentThread().interrupt();
+						throw e;
+					}
 				}
 			}
 			Map<String, Double> totalByCurrency = new HashMap<>();
@@ -507,7 +514,7 @@ public class XChangeTradingEngine extends AbstractBrokerTradingEngine {
 			}
 			return positions;
 		} catch (Exception e) {
-			logger.error("Error getting positions from the exchange account, maybe the API is down? ", e);
+			logger.error("Error getting positions from the exchange account, maybe the API is down? {}", describe(e), e);
 			return null;
 		}
 	}

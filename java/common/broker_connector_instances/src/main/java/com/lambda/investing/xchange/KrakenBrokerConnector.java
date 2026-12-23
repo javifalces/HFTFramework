@@ -118,9 +118,8 @@ import java.util.concurrent.TimeUnit;
 		streamingExchange.disconnect();
 
 		connectWebsocket(lastInstrumentSetSubscribed);
-		streamingExchange = StreamingExchangeFactory.INSTANCE.createExchange(SharedNonceKrakenStreamingExchange.class);
-		exchange = ExchangeFactory.INSTANCE.createExchange(SharedNonceKrakenExchange.class);
-		marketDataService = exchange.getMarketDataService();
+		//recreate WITH credentials: a default-spec exchange has no api key and every private call fails
+		setPrivateAccountInfo();
 
 	}
 }
