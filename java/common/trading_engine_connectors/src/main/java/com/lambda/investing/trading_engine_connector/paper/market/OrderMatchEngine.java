@@ -456,6 +456,10 @@ public class OrderMatchEngine extends OrderbookManager {
                             }
 
                             executionReport.setLastQuantity(qtyFill);
+                            if (executionReport.getPrice() == Double.MAX_VALUE || executionReport.getPrice() == Double.MIN_VALUE) {
+                                //market order resting with sentinel price -> fill at the trade price, never at the sentinel
+                                executionReport.setPrice(trade.getPrice());
+                            }
                             executionReport.setExecutionReportStatus(ExecutionReportStatus.PartialFilled);
                             if (executionReport.getQuantityFill() >= orderSent.getQuantity()) {
                                 executionReport.setExecutionReportStatus(ExecutionReportStatus.CompletelyFilled);

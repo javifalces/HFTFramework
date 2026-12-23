@@ -306,7 +306,8 @@ public class PnlSnapshot {
             return;
         }
         boolean validPrice = !(Double.isNaN(executionReport.getPrice()) || Double
-                .isInfinite(executionReport.getPrice()));
+                .isInfinite(executionReport.getPrice())) && executionReport.getPrice() != Double.MAX_VALUE
+                && executionReport.getPrice() != Double.MIN_VALUE;//sentinel prices of unpriced market orders
 
         if (!validPrice) {
             logger.warn("can't update trade in portfolio manager with not valid price {}", executionReport.getPrice());
