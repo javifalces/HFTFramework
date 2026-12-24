@@ -31,6 +31,11 @@ public class PortfolioReport implements AlgorithmObserver {
             .ofPattern("yyyy-MM-dd HH:mm:ss.SSS").withZone(ZoneId.systemDefault());
     private static final String CSV_HEADER = "timestamp,date,algorithmInfo,netInvestment,grossInvestment,realizedPnl,unrealizedPnl,totalPnl,totalFees,realizedFees,unrealizedFees,netPosition";
 
+    // log4j2.xml reads this as $${sys:report.header.portfolio} to write the header on each new file
+    static {
+        System.setProperty("report.header.portfolio", CSV_HEADER);
+    }
+
     private boolean headerWritten = false;
     private long lastReportMinute = -1;
 

@@ -43,6 +43,10 @@ public class FactorInvestingWeightsReport {
             .ofPattern("yyyy-MM-dd HH:mm:ss.SSS").withZone(ZoneId.systemDefault());
     private static final String CSV_HEADER = "timestamp,date,modelName,instrumentPk,weight,expectedPosition,currentPosition,investment,totalInvestment,capital";
 
+    // log4j2.xml reads this as $${sys:report.header.weights} to write the header on each new file
+    static {
+        System.setProperty("report.header.weights", CSV_HEADER);
+    }
     private boolean headerWritten = false;
 
     public void report(long timestamp, String modelName, double capital, double totalInvestment,

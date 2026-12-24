@@ -72,6 +72,11 @@ public class LiveTradeReport implements AlgorithmObserver {
 
     private static final Logger tradeLogger = LogManager.getLogger(LiveTradeReport.class);
 
+    // log4j2.xml reads this as $${sys:report.header.trades} to write the header on each new file
+    static {
+        System.setProperty("report.header.trades", ExecutionReport.getCSVHeader());
+    }
+
     private boolean headerWritten = false;
 
     /**
