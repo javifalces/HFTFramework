@@ -32,6 +32,7 @@ public class Instrument {
     private static final double DEFAULT_LEVERAGE_FX = 100;
     private static double DEFAULT_PRICE_TICK = 0.00001;
     private static double DEFAULT_QTY_TICK = 0.00001;
+    private static double DEFAULT_MIN_ORDER_VALUE = 0.01;
 
     private static double DEFAULT_CONSTANT_FEE = 0.0;// 0.0 €
     private static double DEFAULT_PCT_FEE = 0.0;// 0.0 €
@@ -50,6 +51,8 @@ public class Instrument {
     private double quantityTick = DEFAULT_QTY_TICK;
     private double maxPrice = Double.MAX_VALUE;
     private double minPrice = Double.MIN_VALUE;
+    //minimum order value (price*quantity) in instrument currency
+    private double minOrderValue = DEFAULT_MIN_ORDER_VALUE;
 
     /// / All fees are cumulative!
     private double pctFee = DEFAULT_PCT_FEE;

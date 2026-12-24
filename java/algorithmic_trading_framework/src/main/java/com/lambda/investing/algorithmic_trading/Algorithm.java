@@ -1462,6 +1462,29 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
         return historicalOrdersRequestSent.get(clientOrderId);
     }
 
+    private void checkMinOrderValue(OrderRequest orderRequest, Instrument instrument) throws LambdaTradingException {
+        OrderRequestAction action = orderRequest.getOrderRequestAction();
+        if (!OrderRequestAction.Send.equals(action) && !OrderRequestAction.Modify.equals(action)) {
+            return;
+        }
+        double price = orderRequest.getPrice();
+        if (price == OrderRequest.NOT_SET_PRICE_VALUE) {
+            Depth depth = getLastDepth(instrument);
+            // market order without a known reference price can't be checked
+            if (depth == null) {
+                return;
+            }
+            price = depth.getMidPrice();
+        }
+        double value = price * orderRequest.getQuantity() * instrument.getQuantityMultiplier();
+        if (Double.isNaN(value) || value < instrument.getMinOrderValue()) {
+            throw new LambdaTradingException(String.format(
+                    "%s OrderRequest %s %s value %.6f %s (price %.8f * qty %.8f) is below minimum order value %.4f",
+                    orderRequest.getClientOrderId(), action.name(), instrument.getPrimaryKey(), value,
+                    instrument.getCurrency(), price, orderRequest.getQuantity(), instrument.getMinOrderValue()));
+        }
+    }
+
     public void sendOrderRequest(OrderRequest orderRequest) throws LambdaTradingException {
         if (!algorithmState.equals(AlgorithmState.STARTED) && !orderRequest.getOrderRequestAction()
                 .equals(OrderRequestAction.Cancel)) {
@@ -1478,6 +1501,7 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
 
         //updating the OrderRequestMap before sending
         Instrument instrumentOrder = instrumentAlgorithmManager.getInstrument();
+        checkMinOrderValue(orderRequest, instrumentOrder);
         if (orderRequest.getPrice() != OrderRequest.NOT_SET_PRICE_VALUE) {
             //round price
             orderRequest.setPrice(instrumentOrder.roundPrice(orderRequest.getPrice()));
