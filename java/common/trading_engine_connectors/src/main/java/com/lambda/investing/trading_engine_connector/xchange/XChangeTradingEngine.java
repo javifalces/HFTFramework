@@ -543,6 +543,11 @@ public class XChangeTradingEngine extends AbstractBrokerTradingEngine {
 			this.brokerConnector = KrakenBrokerConnector.getInstance(krakenTradingEngineConfiguration.getApiKey(),
 					krakenTradingEngineConfiguration.getSecretKey());
 			tradeService = brokerConnector.getStreamingExchange().getTradeService();
+		} else if (tradingEngineConfiguration instanceof KrakenFuturesTradingEngineConfiguration) {
+			KrakenFuturesTradingEngineConfiguration futuresConfiguration = (KrakenFuturesTradingEngineConfiguration) tradingEngineConfiguration;
+			this.brokerConnector = KrakenFuturesBrokerConnector.getInstance(futuresConfiguration.getApiKey(),
+					futuresConfiguration.getSecretKey());
+			tradeService = brokerConnector.getExchange().getTradeService();
 		} else if (tradingEngineConfiguration instanceof BinanceXchangeTradingEngineConfiguration) {
 			BinanceXchangeTradingEngineConfiguration binanceTradingEngineConfiguration = (BinanceXchangeTradingEngineConfiguration) tradingEngineConfiguration;
 			this.brokerConnector = BinanceXchangeBrokerConnector

@@ -1,0 +1,156 @@
+package com.lambda.investing.xchange;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import info.bitrich.xchangestream.core.ProductSubscription;
+import info.bitrich.xchangestream.core.StreamingExchangeFactory;
+import info.bitrich.xchangestream.krakenfutures.KrakenFuturesStreamingExchange;
+import info.bitrich.xchangestream.krakenfutures.dto.KrakenFuturesStreamingOrderBookDeltaResponse.KrakenFuturesStreamingSide;
+import info.bitrich.xchangestream.krakenfutures.dto.KrakenFuturesStreamingTradeResponse;
+import info.bitrich.xchangestream.krakenfutures.dto.KrakenFuturesStreamingTradeResponse.KrakenFuturesStreamingType;
+import info.bitrich.xchangestream.service.netty.NettyStreamingService;
+import info.bitrich.xchangestream.service.netty.StreamingObjectMapperHelper;
+import io.reactivex.rxjava3.core.Completable;
+import io.reactivex.rxjava3.core.Observable;
+import lombok.Getter;
+import org.knowm.xchange.ExchangeFactory;
+import org.knowm.xchange.ExchangeSpecification;
+import org.knowm.xchange.currency.CurrencyPair;
+import org.knowm.xchange.derivative.FuturesContract;
+import org.knowm.xchange.dto.marketdata.OrderBook;
+import org.knowm.xchange.dto.marketdata.Trade;
+import org.knowm.xchange.instrument.Instrument;
+import org.knowm.xchange.krakenfutures.KrakenFuturesExchange;
+import org.knowm.xchange.utils.nonce.CurrentTimeIncrementalNonceFactory;
+import si.mazi.rescu.SynchronizedValueFactory;
+
+import java.lang.reflect.Field;
+import java.math.BigDecimal;
+import java.util.Date;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Kraken Futures linear perpetuals (PF_*). XChange identifies them as {@link FuturesContract}, the rest of the
+ * connector keeps using {@link CurrencyPair} as key: convert with {@link #toContract}.
+ */
+@Getter
+public class KrakenFuturesBrokerConnector extends XChangeBrokerConnector {
+
+    private static Map<String, KrakenFuturesBrokerConnector> instances = new ConcurrentHashMap<>();
+
+    //REST and streaming exchanges share the API key, so they must share the nonce (see KrakenBrokerConnector)
+    private static final SynchronizedValueFactory<Long> SHARED_NONCE_FACTORY = new CurrentTimeIncrementalNonceFactory(
+            TimeUnit.MILLISECONDS);
+
+    private static final int MAX_FRAME_LENGTH = 8 * 1024 * 1024;
+
+    static {
+        StreamingObjectMapperHelper.getObjectMapper()
+                .addMixIn(KrakenFuturesStreamingTradeResponse.class, TradeQuantityMixin.class);
+    }
+
+    //XChange 5.2.5 maps the trade quantity from "qyt", Kraken sends "qty"
+    abstract static class TradeQuantityMixin {
+        TradeQuantityMixin(@JsonProperty("feed") String feed, @JsonProperty("product_id") String productId,
+                           @JsonProperty("uid") String uid, @JsonProperty("side") KrakenFuturesStreamingSide side,
+                           @JsonProperty("type") KrakenFuturesStreamingType type, @JsonProperty("seq") Long seq,
+                           @JsonProperty("time") Date time, @JsonProperty("price") BigDecimal price,
+                           @JsonProperty("qty") BigDecimal qty) {
+        }
+    }
+
+    public static class SharedNonceKrakenFuturesExchange extends KrakenFuturesExchange {
+        @Override
+        public SynchronizedValueFactory<Long> getNonceFactory() {
+            return SHARED_NONCE_FACTORY;
+        }
+    }
+
+    public static class SharedNonceKrakenFuturesStreamingExchange extends KrakenFuturesStreamingExchange {
+        @Override
+        public SynchronizedValueFactory<Long> getNonceFactory() {
+            return SHARED_NONCE_FACTORY;
+        }
+
+        @Override
+        public Completable connect(ProductSubscription... args) {
+            Completable connection = super.connect(args);
+            raiseMaxFrameLength(this);
+            return connection;
+        }
+    }
+
+    //XChange 5.2.5 keeps netty's 64KB frame limit and offers no setting: the book snapshot is bigger, which drops the
+    //connection in a loop. Must run after the streaming service is created and before connect is subscribed.
+    static void raiseMaxFrameLength(KrakenFuturesStreamingExchange streamingExchange) {
+        try {
+            Field service = KrakenFuturesStreamingExchange.class.getDeclaredField("streamingService");
+            service.setAccessible(true);
+            Field maxFrameLength = NettyStreamingService.class.getDeclaredField("maxFramePayloadLength");
+            maxFrameLength.setAccessible(true);
+            maxFrameLength.setInt(service.get(streamingExchange), MAX_FRAME_LENGTH);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("cant raise Kraken Futures websocket frame limit", e);
+        }
+    }
+
+    public static KrakenFuturesBrokerConnector getInstance(String apiKey, String secretKey) {
+        return instances.computeIfAbsent(apiKey + secretKey,
+                key -> new KrakenFuturesBrokerConnector(apiKey, secretKey));
+    }
+
+    private KrakenFuturesBrokerConnector(String apiKey, String secretKey) {
+        //blank keys (public market data only) break XChange's request signer
+        this.apiKey = apiKey == null || apiKey.isBlank() ? null : apiKey;
+        this.secretKey = secretKey == null || secretKey.isBlank() ? null : secretKey;
+        setPrivateAccountInfo();
+    }
+
+    public static FuturesContract toContract(CurrencyPair currencyPair) {
+        return new FuturesContract(currencyPair, "PERP");
+    }
+
+    @Override
+    public Observable<Trade> getTrades(CurrencyPair currencyPair) {
+        Instrument contract = toContract(currencyPair);
+        return webSocketClient.getStreamingMarketDataService().getTrades(contract);
+    }
+
+    @Override
+    public Observable<OrderBook> getOrderBook(CurrencyPair currencyPair) {
+        Instrument contract = toContract(currencyPair);
+        return webSocketClient.getStreamingMarketDataService().getOrderBook(contract);
+    }
+
+    @Override
+    protected boolean shouldPreSubscribeChannels() {
+        return false;
+    }
+
+    @Override
+    protected void setPrivateAccountInfo() {
+        exchangeSpecification = specification(new SharedNonceKrakenFuturesStreamingExchange());
+        streamingExchange = StreamingExchangeFactory.INSTANCE.createExchange(exchangeSpecification);
+        exchange = ExchangeFactory.INSTANCE.createExchange(specification(new SharedNonceKrakenFuturesExchange()));
+        marketDataService = exchange.getMarketDataService();
+    }
+
+    private ExchangeSpecification specification(KrakenFuturesExchange prototype) {
+        ExchangeSpecification specification = prototype.getDefaultExchangeSpecification();
+        specification.setUserName(userName);
+        specification.setApiKey(apiKey);
+        specification.setSecretKey(secretKey);
+        return specification;
+    }
+
+    @Override
+    public synchronized void resetClient() {
+        if (webSocketClient != null && isAlive(webSocketClient)) {
+            webSocketClient.disconnect().subscribe(() -> logger.info("Disconnected from the Exchange"));
+        }
+        //the new exchange must exist before connecting: its services are only created by connect()
+        setPrivateAccountInfo();
+        connectWebsocket(lastInstrumentSetSubscribed);
+    }
+}

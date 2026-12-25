@@ -4,6 +4,7 @@ import com.lambda.investing.Configuration;
 import com.lambda.investing.model.asset.Instrument;
 import info.bitrich.xchangestream.core.ProductSubscription;
 import info.bitrich.xchangestream.core.StreamingExchange;
+import io.reactivex.rxjava3.core.Observable;
 import lombok.Getter;
 import lombok.Setter;
 import org.apache.logging.log4j.LogManager;
@@ -12,6 +13,8 @@ import org.knowm.xchange.Exchange;
 import org.knowm.xchange.ExchangeSpecification;
 import org.knowm.xchange.currency.CurrencyPair;
 import org.knowm.xchange.currency.Currency;
+import org.knowm.xchange.dto.marketdata.OrderBook;
+import org.knowm.xchange.dto.marketdata.Trade;
 import org.knowm.xchange.service.marketdata.MarketDataService;
 
 import java.text.NumberFormat;
@@ -123,6 +126,10 @@ public abstract class XChangeBrokerConnector {
             String quoteCode = instrument.getCurrency().name().toUpperCase();
             if (symbolUpper.endsWith(quoteCode) && symbolUpper.length() > quoteCode.length()) {
                 String baseCode = symbolUpper.substring(0, symbolUpper.length() - quoteCode.length());
+                //Kraken futures perpetuals, eg. PF_XBTUSD -> BTC/USD
+                if (baseCode.startsWith("PF_")) {
+                    baseCode = baseCode.substring(3).replace("XBT", "BTC");
+                }
                 Currency currencyBaseObj = Currency.getInstance(baseCode);
                 Currency currencyQuoteObj = Currency.getInstance(quoteCode);
                 return new CurrencyPair(currencyBaseObj, currencyQuoteObj);
@@ -142,6 +149,14 @@ public abstract class XChangeBrokerConnector {
         System.err.println(Configuration.formatLog("Currency pair {} not found!!!", instrumentPk));
         return null;
 
+    }
+
+    public Observable<Trade> getTrades(CurrencyPair currencyPair) {
+        return webSocketClient.getStreamingMarketDataService().getTrades(currencyPair);
+    }
+
+    public Observable<OrderBook> getOrderBook(CurrencyPair currencyPair) {
+        return webSocketClient.getStreamingMarketDataService().getOrderBook(currencyPair);
     }
 
     /**

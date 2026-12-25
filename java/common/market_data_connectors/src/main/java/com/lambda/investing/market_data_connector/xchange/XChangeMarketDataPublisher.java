@@ -92,6 +92,11 @@ public class XChangeMarketDataPublisher extends AbstractMarketDataConnectorPubli
 			this.brokerConnector = KrakenBrokerConnector.getInstance(krakenMarketDataConfiguration.getApiKey(),
 					krakenMarketDataConfiguration.getSecretKey());
 
+		} else if (marketDataConfiguration instanceof KrakenFuturesMarketDataConfiguration) {
+			KrakenFuturesMarketDataConfiguration futuresConfiguration = (KrakenFuturesMarketDataConfiguration) marketDataConfiguration;
+			this.brokerConnector = KrakenFuturesBrokerConnector.getInstance(futuresConfiguration.getApiKey(),
+					futuresConfiguration.getSecretKey());
+
 		} else if (marketDataConfiguration instanceof BinanceXchangeMarketDataConfiguration) {
 			BinanceXchangeMarketDataConfiguration binanceMarketDataConfiguration = (BinanceXchangeMarketDataConfiguration) marketDataConfiguration;
 			this.brokerConnector = BinanceXchangeBrokerConnector.getInstance(binanceMarketDataConfiguration.getApiKey(),
@@ -253,7 +258,7 @@ public class XChangeMarketDataPublisher extends AbstractMarketDataConnectorPubli
 		for (CurrencyPair currencyPair : brokerConnector.getPairs()) {
 			Instrument instrument = brokerConnector.getCurrencyPairToInstrument().get(currencyPair);
 			try {
-				Disposable subscriptionTrade = webSocketClient.getStreamingMarketDataService().getTrades(currencyPair)
+				Disposable subscriptionTrade = brokerConnector.getTrades(currencyPair)
 						.subscribe(trade -> onTradeResponse(instrument, trade),
 								throwable -> logger.error("Error in trade subscription", throwable));
 
@@ -268,8 +273,7 @@ public class XChangeMarketDataPublisher extends AbstractMarketDataConnectorPubli
 		for (CurrencyPair currencyPair : brokerConnector.getPairs()) {
 			Instrument instrument = brokerConnector.getCurrencyPairToInstrument().get(currencyPair);
 			try {
-				Disposable subscriptionDepth = webSocketClient.getStreamingMarketDataService()
-						.getOrderBook(currencyPair).subscribe(orderBook -> onDepthResponse(instrument, orderBook),
+				Disposable subscriptionDepth = brokerConnector.getOrderBook(currencyPair).subscribe(orderBook -> onDepthResponse(instrument, orderBook),
 								throwable -> logger.error("Error in depth subscription", throwable));
 
 				subscriptionDepths.add(subscriptionDepth);
