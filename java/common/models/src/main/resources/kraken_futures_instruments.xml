@@ -9,166 +9,168 @@
         https://futures.kraken.com/derivatives/api/v3/instruments
         minOrderValue (USD) = max(0.01, quantityTick * markPrice) as of 2026-12-24.
         Fees are the base volume tier (maker 0.02%, taker 0.05%).
+        leverage = max first-tier leverage for EU accounts (marginSchedules.europa_crypto, 1/initialMargin)
+        as of 2026-12-25. BAT, GRT, IMX and SNX have no EU schedule, so they keep the default of 1.
     -->
     <bean id="kraken_futures_instrument" abstract="true" class="com.lambda.investing.model.asset.Instrument"
           init-method="addMap" p:market="kraken" p:currency="USD" p:makerFeePct="0.02" p:takerFeePct="0.05"/>
 
     <bean id="pf_aaveusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_aaveusd" p:priceTick="0.01"
-          p:quantityTick="0.01" p:minOrderValue="0.94"/>
+          p:quantityTick="0.01" p:minOrderValue="0.94" p:leverage="10"/>
     <bean id="pf_adausd_kraken" parent="kraken_futures_instrument" p:symbol="pf_adausd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.13"/>
+          p:quantityTick="1" p:minOrderValue="0.13" p:leverage="10"/>
     <bean id="pf_algousd_kraken" parent="kraken_futures_instrument" p:symbol="pf_algousd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.11"/>
+          p:quantityTick="1" p:minOrderValue="0.11" p:leverage="10"/>
     <bean id="pf_aptusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_aptusd" p:priceTick="0.0001"
-          p:quantityTick="0.1" p:minOrderValue="0.04"/>
+          p:quantityTick="0.1" p:minOrderValue="0.04" p:leverage="10"/>
     <bean id="pf_arbusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_arbusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.11"/>
+          p:quantityTick="1" p:minOrderValue="0.11" p:leverage="10"/>
     <bean id="pf_asterusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_asterusd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="0.40"/>
+          p:quantityTick="1" p:minOrderValue="0.40" p:leverage="10"/>
     <bean id="pf_atomusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_atomusd" p:priceTick="0.001"
-          p:quantityTick="0.1" p:minOrderValue="0.09"/>
+          p:quantityTick="0.1" p:minOrderValue="0.09" p:leverage="10"/>
     <bean id="pf_avaxusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_avaxusd" p:priceTick="0.001"
-          p:quantityTick="0.01" p:minOrderValue="0.06"/>
+          p:quantityTick="0.01" p:minOrderValue="0.06" p:leverage="10"/>
     <bean id="pf_batusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_batusd" p:priceTick="0.00001"
           p:quantityTick="1" p:minOrderValue="0.06"/>
     <bean id="pf_bchusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_bchusd" p:priceTick="0.01"
-          p:quantityTick="0.01" p:minOrderValue="1.84"/>
+          p:quantityTick="0.01" p:minOrderValue="1.84" p:leverage="10"/>
     <bean id="pf_bnbusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_bnbusd" p:priceTick="0.01"
-          p:quantityTick="0.01" p:minOrderValue="4.60"/>
+          p:quantityTick="0.01" p:minOrderValue="4.60" p:leverage="10"/>
     <bean id="pf_xbtusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_xbtusd" p:priceTick="1"
-          p:quantityTick="0.0001" p:minOrderValue="4.86"/>
+          p:quantityTick="0.0001" p:minOrderValue="4.86" p:leverage="10"/>
     <bean id="pf_compusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_compusd" p:priceTick="0.001"
-          p:quantityTick="0.1" p:minOrderValue="1.00"/>
+          p:quantityTick="0.1" p:minOrderValue="1.00" p:leverage="10"/>
     <bean id="pf_crvusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_crvusd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="0.13"/>
+          p:quantityTick="1" p:minOrderValue="0.13" p:leverage="10"/>
     <bean id="pf_dashusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_dashusd" p:priceTick="0.01"
-          p:quantityTick="0.1" p:minOrderValue="2.94"/>
+          p:quantityTick="0.1" p:minOrderValue="2.94" p:leverage="10"/>
     <bean id="pf_dotusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_dotusd" p:priceTick="0.0001"
-          p:quantityTick="0.1" p:minOrderValue="0.06"/>
+          p:quantityTick="0.1" p:minOrderValue="0.06" p:leverage="10"/>
     <bean id="pf_egldusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_egldusd" p:priceTick="0.001"
-          p:quantityTick="0.01" p:minOrderValue="0.02"/>
+          p:quantityTick="0.01" p:minOrderValue="0.02" p:leverage="10"/>
     <bean id="pf_eigenusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_eigenusd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="0.07"/>
+          p:quantityTick="1" p:minOrderValue="0.07" p:leverage="10"/>
     <bean id="pf_enausd_kraken" parent="kraken_futures_instrument" p:symbol="pf_enausd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.13"/>
+          p:quantityTick="1" p:minOrderValue="0.13" p:leverage="10"/>
     <bean id="pf_etcusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_etcusd" p:priceTick="0.001"
-          p:quantityTick="0.1" p:minOrderValue="0.50"/>
+          p:quantityTick="0.1" p:minOrderValue="0.50" p:leverage="10"/>
     <bean id="pf_ethusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_ethusd" p:priceTick="0.1"
-          p:quantityTick="0.001" p:minOrderValue="1.54"/>
+          p:quantityTick="0.001" p:minOrderValue="1.54" p:leverage="10"/>
     <bean id="pf_fetusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_fetusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.08"/>
+          p:quantityTick="1" p:minOrderValue="0.08" p:leverage="10"/>
     <bean id="pf_filusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_filusd" p:priceTick="0.0001"
-          p:quantityTick="0.1" p:minOrderValue="0.04"/>
+          p:quantityTick="0.1" p:minOrderValue="0.04" p:leverage="10"/>
     <bean id="pf_galausd_kraken" parent="kraken_futures_instrument" p:symbol="pf_galausd" p:priceTick="0.000001"
-          p:quantityTick="1" p:minOrderValue="0.01"/>
+          p:quantityTick="1" p:minOrderValue="0.01" p:leverage="10"/>
     <bean id="pf_grassusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_grassusd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="0.32"/>
+          p:quantityTick="1" p:minOrderValue="0.32" p:leverage="10"/>
     <bean id="pf_grtusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_grtusd" p:priceTick="0.00001"
           p:quantityTick="1" p:minOrderValue="0.01"/>
     <bean id="pf_hbarusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_hbarusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.05"/>
+          p:quantityTick="1" p:minOrderValue="0.05" p:leverage="10"/>
     <bean id="pf_hypeusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_hypeusd" p:priceTick="0.001"
-          p:quantityTick="0.1" p:minOrderValue="6.86"/>
+          p:quantityTick="0.1" p:minOrderValue="6.86" p:leverage="10"/>
     <bean id="pf_icpusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_icpusd" p:priceTick="0.001"
-          p:quantityTick="0.1" p:minOrderValue="0.14"/>
+          p:quantityTick="0.1" p:minOrderValue="0.14" p:leverage="10"/>
     <bean id="pf_imxusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_imxusd" p:priceTick="0.00001"
           p:quantityTick="1" p:minOrderValue="0.07"/>
     <bean id="pf_injusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_injusd" p:priceTick="0.001"
-          p:quantityTick="0.1" p:minOrderValue="0.51"/>
+          p:quantityTick="0.1" p:minOrderValue="0.51" p:leverage="10"/>
     <bean id="pf_jtousd_kraken" parent="kraken_futures_instrument" p:symbol="pf_jtousd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="0.16"/>
+          p:quantityTick="1" p:minOrderValue="0.16" p:leverage="10"/>
     <bean id="pf_jupusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_jupusd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="0.19"/>
+          p:quantityTick="1" p:minOrderValue="0.19" p:leverage="10"/>
     <bean id="pf_kasusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_kasusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.02"/>
+          p:quantityTick="1" p:minOrderValue="0.02" p:leverage="10"/>
     <bean id="pf_ldousd_kraken" parent="kraken_futures_instrument" p:symbol="pf_ldousd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="0.22"/>
+          p:quantityTick="1" p:minOrderValue="0.22" p:leverage="10"/>
     <bean id="pf_linkusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_linkusd" p:priceTick="0.001"
-          p:quantityTick="0.1" p:minOrderValue="0.78"/>
+          p:quantityTick="0.1" p:minOrderValue="0.78" p:leverage="10"/>
     <bean id="pf_ltcusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_ltcusd" p:priceTick="0.01"
-          p:quantityTick="0.01" p:minOrderValue="0.42"/>
+          p:quantityTick="0.01" p:minOrderValue="0.42" p:leverage="10"/>
     <bean id="pf_monusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_monusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.01"/>
+          p:quantityTick="1" p:minOrderValue="0.01" p:leverage="10"/>
     <bean id="pf_nearusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_nearusd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="2.19"/>
+          p:quantityTick="1" p:minOrderValue="2.19" p:leverage="10"/>
     <bean id="pf_nightusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_nightusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.04"/>
+          p:quantityTick="1" p:minOrderValue="0.04" p:leverage="10"/>
     <bean id="pf_ondousd_kraken" parent="kraken_futures_instrument" p:symbol="pf_ondousd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="0.16"/>
+          p:quantityTick="1" p:minOrderValue="0.16" p:leverage="10"/>
     <bean id="pf_opusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_opusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.07"/>
+          p:quantityTick="1" p:minOrderValue="0.07" p:leverage="10"/>
     <bean id="pf_paxgusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_paxgusd" p:priceTick="0.1"
-          p:quantityTick="0.001" p:minOrderValue="3.61"/>
+          p:quantityTick="0.001" p:minOrderValue="3.61" p:leverage="10"/>
     <bean id="pf_penguusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_penguusd" p:priceTick="0.000001"
-          p:quantityTick="10" p:minOrderValue="0.03"/>
+          p:quantityTick="10" p:minOrderValue="0.03" p:leverage="10"/>
     <bean id="pf_pepeusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_pepeusd" p:priceTick="0.0000000001"
-          p:quantityTick="1000" p:minOrderValue="0.01"/>
+          p:quantityTick="1000" p:minOrderValue="0.01" p:leverage="10"/>
     <bean id="pf_polusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_polusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.06"/>
+          p:quantityTick="1" p:minOrderValue="0.06" p:leverage="10"/>
     <bean id="pf_pumpusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_pumpusd" p:priceTick="0.000001"
-          p:quantityTick="100" p:minOrderValue="0.30"/>
+          p:quantityTick="100" p:minOrderValue="0.30" p:leverage="10"/>
     <bean id="pf_pythusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_pythusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.04"/>
+          p:quantityTick="1" p:minOrderValue="0.04" p:leverage="10"/>
     <bean id="pf_qntusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_qntusd" p:priceTick="0.01"
-          p:quantityTick="0.01" p:minOrderValue="1.18"/>
+          p:quantityTick="0.01" p:minOrderValue="1.18" p:leverage="10"/>
     <bean id="pf_rayusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_rayusd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="1.27"/>
+          p:quantityTick="1" p:minOrderValue="1.27" p:leverage="10"/>
     <bean id="pf_renderusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_renderusd" p:priceTick="0.0001"
-          p:quantityTick="0.1" p:minOrderValue="0.10"/>
+          p:quantityTick="0.1" p:minOrderValue="0.10" p:leverage="10"/>
     <bean id="pf_sandusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_sandusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.03"/>
+          p:quantityTick="1" p:minOrderValue="0.03" p:leverage="10"/>
     <bean id="pf_seiusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_seiusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.03"/>
+          p:quantityTick="1" p:minOrderValue="0.03" p:leverage="10"/>
     <bean id="pf_shibusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_shibusd" p:priceTick="0.000000001"
-          p:quantityTick="1000" p:minOrderValue="0.01"/>
+          p:quantityTick="1000" p:minOrderValue="0.01" p:leverage="10"/>
     <bean id="pf_snxusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_snxusd" p:priceTick="0.0001"
           p:quantityTick="1" p:minOrderValue="0.12"/>
     <bean id="pf_solusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_solusd" p:priceTick="0.01"
-          p:quantityTick="0.01" p:minOrderValue="0.60"/>
+          p:quantityTick="0.01" p:minOrderValue="0.60" p:leverage="10"/>
     <bean id="pf_spxusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_spxusd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="0.26"/>
+          p:quantityTick="1" p:minOrderValue="0.26" p:leverage="10"/>
     <bean id="pf_strkusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_strkusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.06"/>
+          p:quantityTick="1" p:minOrderValue="0.06" p:leverage="10"/>
     <bean id="pf_stxusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_stxusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.18"/>
+          p:quantityTick="1" p:minOrderValue="0.18" p:leverage="10"/>
     <bean id="pf_suiusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_suiusd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="0.57"/>
+          p:quantityTick="1" p:minOrderValue="0.57" p:leverage="10"/>
     <bean id="pf_synusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_synusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.08"/>
+          p:quantityTick="1" p:minOrderValue="0.08" p:leverage="10"/>
     <bean id="pf_taousd_kraken" parent="kraken_futures_instrument" p:symbol="pf_taousd" p:priceTick="0.01"
-          p:quantityTick="0.01" p:minOrderValue="1.67"/>
+          p:quantityTick="0.01" p:minOrderValue="1.67" p:leverage="10"/>
     <bean id="pf_tiausd_kraken" parent="kraken_futures_instrument" p:symbol="pf_tiausd" p:priceTick="0.0001"
-          p:quantityTick="0.1" p:minOrderValue="0.02"/>
+          p:quantityTick="0.1" p:minOrderValue="0.02" p:leverage="10"/>
     <bean id="pf_trumpusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_trumpusd" p:priceTick="0.001"
-          p:quantityTick="0.1" p:minOrderValue="0.08"/>
+          p:quantityTick="0.1" p:minOrderValue="0.08" p:leverage="10"/>
     <bean id="pf_trxusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_trxusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.29"/>
+          p:quantityTick="1" p:minOrderValue="0.29" p:leverage="10"/>
     <bean id="pf_uniusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_uniusd" p:priceTick="0.001"
-          p:quantityTick="0.1" p:minOrderValue="0.44"/>
+          p:quantityTick="0.1" p:minOrderValue="0.44" p:leverage="10"/>
     <bean id="pf_usdcusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_usdcusd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="1.00"/>
+          p:quantityTick="1" p:minOrderValue="1.00" p:leverage="10"/>
     <bean id="pf_usdtusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_usdtusd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="1.00"/>
+          p:quantityTick="1" p:minOrderValue="1.00" p:leverage="10"/>
     <bean id="pf_virtualusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_virtualusd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="0.33"/>
+          p:quantityTick="1" p:minOrderValue="0.33" p:leverage="10"/>
     <bean id="pf_wusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_wusd" p:priceTick="0.000001"
-          p:quantityTick="1" p:minOrderValue="0.01"/>
+          p:quantityTick="1" p:minOrderValue="0.01" p:leverage="10"/>
     <bean id="pf_wifusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_wifusd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="0.12"/>
+          p:quantityTick="1" p:minOrderValue="0.12" p:leverage="10"/>
     <bean id="pf_wldusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_wldusd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="0.26"/>
+          p:quantityTick="1" p:minOrderValue="0.26" p:leverage="10"/>
     <bean id="pf_wlfiusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_wlfiusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.01"/>
+          p:quantityTick="1" p:minOrderValue="0.01" p:leverage="10"/>
     <bean id="pf_dogeusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_dogeusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.05"/>
+          p:quantityTick="1" p:minOrderValue="0.05" p:leverage="10"/>
     <bean id="pf_xlmusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_xlmusd" p:priceTick="0.00001"
-          p:quantityTick="1" p:minOrderValue="0.12"/>
+          p:quantityTick="1" p:minOrderValue="0.12" p:leverage="10"/>
     <bean id="pf_xmrusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_xmrusd" p:priceTick="0.01"
-          p:quantityTick="0.01" p:minOrderValue="3.84"/>
+          p:quantityTick="0.01" p:minOrderValue="3.84" p:leverage="10"/>
     <bean id="pf_xrpusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_xrpusd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="0.80"/>
+          p:quantityTick="1" p:minOrderValue="0.80" p:leverage="10"/>
     <bean id="pf_zecusd_kraken" parent="kraken_futures_instrument" p:symbol="pf_zecusd" p:priceTick="0.01"
-          p:quantityTick="0.01" p:minOrderValue="7.55"/>
+          p:quantityTick="0.01" p:minOrderValue="7.55" p:leverage="10"/>
     <bean id="pf_zrousd_kraken" parent="kraken_futures_instrument" p:symbol="pf_zrousd" p:priceTick="0.0001"
-          p:quantityTick="1" p:minOrderValue="0.62"/>
+          p:quantityTick="1" p:minOrderValue="0.62" p:leverage="10"/>
 </beans>

@@ -371,4 +371,22 @@ public class PnlSnapshotTest {
 
 	}
 
+    @Test
+    public void testPnlAppliesLeverage() {
+        Instrument instrument = Instrument.getInstrument(instrumentPk);
+        instrument.setLeverage(10);
+        try {
+            for (PnlSnapshot pnlSnapshot : new PnlSnapshot[]{new PnlSnapshot(instrumentPk), new PnlSnapshotOrders(instrumentPk)}) {
+                pnlSnapshot.updateExecutionReportTrade(createExecutionReport(Verb.Buy, 101, 100));
+                pnlSnapshot.updateDepth(createDepth(99, 101, 500, 500));
+                Assert.assertEquals(-2000, pnlSnapshot.unrealizedPnl, 0.0001);
+                pnlSnapshot.updateExecutionReportTrade(createExecutionReport(Verb.Sell, 99, 100));
+                Assert.assertEquals(-2000, pnlSnapshot.realizedPnl, 0.0001);
+                Assert.assertEquals(0, pnlSnapshot.netPosition, 0.0001);
+            }
+        } finally {
+            instrument.setLeverage(1);
+        }
+    }
+
 }

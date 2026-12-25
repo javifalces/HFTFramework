@@ -167,7 +167,7 @@ public class PnlSnapshotOrders extends PnlSnapshot {
 
 		double closeFee = 0.0;
 		if (Configuration.FEES_COMMISSIONS_INCLUDED) {
-			closeFee = instrument.calculateFee(isTaker, executionReport.getPrice(), executionReport.getLastQuantity());
+			closeFee = instrument.calculateFee(isTaker, executionReport.getPrice(), executionReport.getLastQuantity() * instrument.getLeverage());
 		}
 		lastFee = closeFee;
 
@@ -175,7 +175,7 @@ public class PnlSnapshotOrders extends PnlSnapshot {
 
 		double quantityMultiplier = DEFAULT_QUANTITY_MULTIPLIER;
 		if (instrument != null) {
-			quantityMultiplier = instrument.getQuantityMultiplier();
+			quantityMultiplier = instrument.getPnlMultiplier();
 		}
 
 		double quantityWithDirection = executionReport.getLastQuantity();
@@ -261,7 +261,7 @@ public class PnlSnapshotOrders extends PnlSnapshot {
 //		}
 	}
 
-	private void updateOpenPosition(Depth depth, double leverage) {
+	private void updateOpenPosition(Depth depth, double quantityMultiplier) {
 		lastPriceForUnrealized = lastPrice;
 		boolean lastPriceSideFound = false;
 
@@ -317,7 +317,7 @@ public class PnlSnapshotOrders extends PnlSnapshot {
 		//		double entryFee = instrument.calculateFee(false, initialPrice, netPosition);
 		double exitFee = 0.0;
 		if (Configuration.FEES_COMMISSIONS_INCLUDED) {
-			exitFee = instrument.calculateFee(true, lastPriceForUnrealized, netPosition);
+			exitFee = instrument.calculateFee(true, lastPriceForUnrealized, netPosition * instrument.getLeverage());
 		}
 
 		unrealizedFees = exitFee;
@@ -332,7 +332,7 @@ public class PnlSnapshotOrders extends PnlSnapshot {
 			//			logger.warn("unrealizedPnlProposal is out of bounds {} => using previous {}", unrealizedPnlProposal,
 			//					unrealizedPnl);
 		} else {
-			unrealizedPnl = (unrealizedPnlProposal * leverage) - unrealizedFees;
+			unrealizedPnl = (unrealizedPnlProposal * quantityMultiplier) - unrealizedFees;
 			midpricesQueue.offer(lastPrice);
 			calculateBoundariesPrice(lastPriceForUnrealized);
 		}
@@ -351,7 +351,7 @@ public class PnlSnapshotOrders extends PnlSnapshot {
 
 		double quantityMultiplier = DEFAULT_QUANTITY_MULTIPLIER;
 		if (instrument != null) {
-			quantityMultiplier = instrument.getQuantityMultiplier();
+			quantityMultiplier = instrument.getPnlMultiplier();
 		}
 
 		double lastPrice = depth.getMidPrice();

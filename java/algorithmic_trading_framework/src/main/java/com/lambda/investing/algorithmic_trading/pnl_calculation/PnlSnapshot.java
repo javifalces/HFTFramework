@@ -364,11 +364,11 @@ public class PnlSnapshot {
         //		}
         Instrument instrument = Instrument.getInstrument(executionReport.getInstrument());
         boolean isTaker = isTaker(instrument, executionReport.getPrice(), executionReport.getVerb());
-        lastFee = instrument.calculateFee(isTaker, executionReport.getPrice(), executionReport.getLastQuantity());
+        lastFee = instrument.calculateFee(isTaker, executionReport.getPrice(), executionReport.getLastQuantity() * instrument.getLeverage());
 
         double quantityMultiplier = DEFAULT_QUANTITY_MULTIPLIER;
         if (instrument != null) {
-            quantityMultiplier = instrument.getQuantityMultiplier();
+            quantityMultiplier = instrument.getPnlMultiplier();
         }
         double quantityWithDirection = executionReport.getLastQuantity();
         if (executionReport.getVerb().equals(Verb.Sell)) {
@@ -483,7 +483,7 @@ public class PnlSnapshot {
         Instrument instrument = Instrument.getInstrument(depth.getInstrument());
         double quantityMultiplier = DEFAULT_QUANTITY_MULTIPLIER;
         if (instrument != null) {
-            quantityMultiplier = instrument.getQuantityMultiplier();
+            quantityMultiplier = instrument.getPnlMultiplier();
         }
 
         double lastPrice = depth.getMidPrice();

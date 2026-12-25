@@ -76,6 +76,11 @@ public class Instrument {
         }
     }
 
+    //order quantities are unleveraged size: real exposure is quantity * leverage
+    public double getPnlMultiplier() {
+        return quantityMultiplier * leverage;
+    }
+
     public void setPriceStep(double priceStep) {
         priceTick = priceStep;
     }
