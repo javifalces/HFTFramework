@@ -235,7 +235,7 @@ public class KrakenFuturesXChangeTradingEngine extends XChangeTradingEngine {
      * @return signed open position (negative is short) per instrumentPk, or null if the exchange failed
      */
     @Override
-    protected Map<String, Double> getPositionFromBroker() {
+    public Map<String, Double> getPositionFromBroker() {
         try {
             List<OpenPosition> openPositions = brokerConnector.getExchange().getTradeService().getOpenPositions()
                     .getOpenPositions();

@@ -25,16 +25,14 @@ import org.knowm.xchange.dto.trade.LimitOrder;
 import org.knowm.xchange.dto.trade.OpenOrders;
 import org.mockito.runners.MockitoJUnitRunner;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 
 import static com.lambda.investing.connector.ConnectorPublisherProviderFactory.DEFAULT_PRIORITY;
 import static com.lambda.investing.model.Util.fromObject;
 import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @Ignore("Needs valid Kraken Futures API credentials to run")
 @RunWith(MockitoJUnitRunner.class)
@@ -48,8 +46,8 @@ public class KrakenFuturesBrokerTradingEngineTest {
         System.out.println("Logger configured to INFO level with console output");
     }
 
-    private static String API_KEY = "xxxx";
-    private static String SECRET_KEY = "xxxxx";
+    private static String API_KEY = "xxxxxxxx";
+    private static String SECRET_KEY = "xxxxxxxxxxxxxx";
     private static String SYMBOL = "pf_xbtusd";
 
     private static KrakenFuturesBrokerConnector brokerConnector;
@@ -181,6 +179,14 @@ public class KrakenFuturesBrokerTradingEngineTest {
         }
         assertEquals(0, openOrdersAfterCancel.size());
     }
+
+    @Test
+    public void getPositionTest() throws InterruptedException {
+        Map<String, Double> position = tradingEngine.getPositionFromBroker();
+        assertNotNull(position);
+        assertEquals(1, position.size());
+    }
+
 
     @Test
     public void sendNewLimitTestBuy() throws InterruptedException {

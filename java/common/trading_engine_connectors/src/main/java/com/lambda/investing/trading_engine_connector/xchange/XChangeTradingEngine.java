@@ -462,7 +462,7 @@ public class XChangeTradingEngine extends AbstractBrokerTradingEngine {
 	/**
 	 * @return base-currency balance (free + locked) per instrumentPk, or null if the exchange failed
 	 */
-	protected Map<String, Double> getPositionFromBroker() {
+	public Map<String, Double> getPositionFromBroker() {
 		try {
 			AccountInfo accountInfo = null;
 			//private REST calls race with the websocket auth-token calls on the same API key, so Kraken
