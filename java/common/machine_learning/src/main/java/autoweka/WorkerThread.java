@@ -4,7 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Generic WorkerThread that runs for a specific amount of time, then sends an interrupt to the work once a timeout has been hit - if the thread still doesn't stop, it gets killed hard
+ * Generic WorkerThread that runs for a specific amount of time, then sends an interrupt to the work once a timeout has been hit -  if the thread still doesn't stop, it gets abandoned
  */
 abstract class WorkerThread extends Thread {
 
@@ -71,7 +71,7 @@ abstract class WorkerThread extends Thread {
 	 */
 	public void terminate() {
 		mTerminated = true;
-		this.suspend();
+		// shortcut: Java can't force-stop a thread, so one ignoring interrupt keeps running; use a subprocess if it must die
 		this.setPriority(Thread.MIN_PRIORITY);
 	}
 
@@ -96,6 +96,8 @@ abstract class WorkerThread extends Thread {
 
 		//Record the start time
 		long startTime = mOSBean.getProcessCpuTime();
+		// an abandoned worker must not block JVM exit
+		this.setDaemon(true);
 		this.start();
 
 		boolean interrupted = false;
@@ -130,7 +132,7 @@ abstract class WorkerThread extends Thread {
 					* msTimeoutMultiplyer /*|| wallTime > timeout * mWalltimeMultiplyer * mTimeoutMultiplyer*/)) {
 				//Try to interrupt the bugger
 				this.terminate();
-				log.debug("{} aborted (it's only been suspended - leaks are likely!)", getOpName());
+				log.debug("{} aborted (it's been abandoned and may still be running - leaks are likely!)", getOpName());
 				stopped = true;
 				break;
 			}
