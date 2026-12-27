@@ -29,8 +29,8 @@ public abstract class AbstractExecutor implements Executor, ExecutionReportListe
     protected TradingEngineConnector tradingEngineConnector;
     protected String algorithmInfo;
     protected Instrument instrument;
-    protected boolean isExecuting;
-    protected Date isExecutingSince;
+    protected volatile boolean isExecuting;
+    protected volatile Date isExecutingSince;
 
     protected long timeoutIsExecutingMs = 30000;//30 seconds
     protected Depth lastDepth;
@@ -120,6 +120,12 @@ public abstract class AbstractExecutor implements Executor, ExecutionReportListe
 
     protected Date getCurrentTime() {
         return timeService.getCurrentTime();
+    }
+
+    //isExecutingSince must be written first: other threads read it as soon as isExecuting is true
+    protected void startExecuting() {
+        isExecutingSince = getCurrentTime();
+        isExecuting = true;
     }
 
     public boolean isExecuting() {

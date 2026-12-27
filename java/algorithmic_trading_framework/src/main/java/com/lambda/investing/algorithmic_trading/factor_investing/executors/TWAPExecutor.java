@@ -83,8 +83,7 @@ public class TWAPExecutor extends AbstractExecutor {
         activeConfirmedClientOrderId = null;
         executionStartTimestampMs = timestamp;
 
-        isExecuting = true;
-        isExecutingSince = getCurrentTime();
+        startExecuting();
 
         double sentPrice = verb == Verb.Buy ? lastDepth.getBestAsk() : lastDepth.getBestBid();
         notifyExecutionStarted(verb, sentPrice);

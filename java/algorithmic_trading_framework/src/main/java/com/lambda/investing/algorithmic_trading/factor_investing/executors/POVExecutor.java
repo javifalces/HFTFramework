@@ -113,8 +113,7 @@ public class POVExecutor extends AbstractExecutor {
         activeClientOrderId = null;
         activeConfirmedClientOrderId = null;
 
-        isExecuting = true;
-        isExecutingSince = getCurrentTime();
+        startExecuting();
 
         double sentPrice = verb == Verb.Buy ? lastDepth.getBestAsk() : lastDepth.getBestBid();
         notifyExecutionStarted(verb, sentPrice);

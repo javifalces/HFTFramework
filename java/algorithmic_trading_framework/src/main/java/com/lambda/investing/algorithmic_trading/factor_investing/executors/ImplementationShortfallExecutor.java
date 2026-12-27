@@ -294,8 +294,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
 
         decisionMidPrice = lastDepth.getMidPrice();
 
-        isExecuting = true;
-        isExecutingSince = getCurrentTime();
+        startExecuting();
 
         notifyExecutionStarted(verb, decisionMidPrice);
 

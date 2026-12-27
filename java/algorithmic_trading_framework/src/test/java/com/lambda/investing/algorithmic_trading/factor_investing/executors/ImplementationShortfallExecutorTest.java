@@ -1,6 +1,7 @@
 package com.lambda.investing.algorithmic_trading.factor_investing.executors;
 
 import com.lambda.investing.algorithmic_trading.factor_investing.executors.statistics.ExecutorStatistics;
+import com.lambda.investing.algorithmic_trading.time_service.TimeService;
 import com.lambda.investing.model.market_data.Depth;
 import com.lambda.investing.model.trading.ExecutionReport;
 import com.lambda.investing.model.trading.OrderRequest;
@@ -8,6 +9,8 @@ import com.lambda.investing.model.trading.OrderRequestAction;
 import com.lambda.investing.model.trading.Verb;
 import org.junit.Assert;
 import org.junit.Test;
+
+import java.util.Date;
 
 public class ImplementationShortfallExecutorTest extends AbstractExecutorTest {
 
@@ -17,6 +20,30 @@ public class ImplementationShortfallExecutorTest extends AbstractExecutorTest {
     private ImplementationShortfallExecutor createIS(double urgency) {
         return new ImplementationShortfallExecutor(timeService, ALGO_INFO, instrument,
                 connectorConfig, TOTAL_DURATION_MS, urgency);
+    }
+
+    @Test
+    public void testDepthUpdateWhileExecutionIsStartingDoesNotThrow() {
+        ImplementationShortfallExecutor[] executor = new ImplementationShortfallExecutor[1];
+        //simulates another thread delivering depth in the middle of increasePosition
+        timeService = new TimeService() {
+            private boolean reentered;
+
+            @Override
+            public Date getCurrentTime() {
+                if (!reentered && executor[0] != null && executor[0].isExecuting()) {
+                    reentered = true;
+                    executor[0].onDepthUpdate(createDepth(BEST_BID, BEST_ASK, getCurrentTimestamp()));
+                    reentered = false;
+                }
+                return super.getCurrentTime();
+            }
+        };
+        timeService.setCurrentTimestamp(1_000_000L);
+        executor[0] = createIS(0.5);
+        executor[0].onDepthUpdate(createDepth(BEST_BID, BEST_ASK, 1_000_000L));
+
+        Assert.assertTrue(executor[0].increasePosition(1_000_000L, Verb.Buy, TOTAL_QTY, BEST_ASK));
     }
 
     // ------------------------------------------------------------------

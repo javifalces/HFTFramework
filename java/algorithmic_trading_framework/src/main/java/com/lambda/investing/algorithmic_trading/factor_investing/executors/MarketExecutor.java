@@ -28,8 +28,7 @@ public class MarketExecutor extends AbstractExecutor {
         OrderRequest orderRequest = OrderRequest.createMarketOrderRequest(timestamp, this.algorithmInfo, this.instrument, verb, quantity);
         lastClientOrderIdSent = orderRequest.getClientOrderId();
 
-        isExecuting = true;
-        isExecutingSince = getCurrentTime();
+        startExecuting();
 
         double bid = lastDepth.getBestBid();
         double ask = lastDepth.getBestAsk();

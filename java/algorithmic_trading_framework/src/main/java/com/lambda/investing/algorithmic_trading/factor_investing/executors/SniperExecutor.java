@@ -55,8 +55,7 @@ public class SniperExecutor extends AbstractExecutor {
         lastClientOrderIdSent = orderRequest.getClientOrderId();
         lastOrderSent = orderRequest;
 
-        isExecuting = true;
-        isExecutingSince = getCurrentTime();
+        startExecuting();
 
         double bid = lastDepth.getBestBid();
         double ask = lastDepth.getBestAsk();
