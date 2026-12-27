@@ -1,6 +1,10 @@
 package com.lambda.investing.xchange;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonDeserializer;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import info.bitrich.xchangestream.core.ProductSubscription;
 import info.bitrich.xchangestream.core.StreamingExchangeFactory;
 import info.bitrich.xchangestream.krakenfutures.KrakenFuturesStreamingExchange;
@@ -23,6 +27,7 @@ import org.knowm.xchange.krakenfutures.KrakenFuturesExchange;
 import org.knowm.xchange.utils.nonce.CurrentTimeIncrementalNonceFactory;
 import si.mazi.rescu.SynchronizedValueFactory;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.util.Date;
@@ -50,13 +55,30 @@ public class KrakenFuturesBrokerConnector extends XChangeBrokerConnector {
                 .addMixIn(KrakenFuturesStreamingTradeResponse.class, TradeQuantityMixin.class);
     }
 
-    //XChange 5.2.5 maps the trade quantity from "qyt", Kraken sends "qty"
+    //XChange 5.2.5 maps the trade quantity from "qyt", Kraken sends "qty".
+    //Its type enum also misses values such as "partialLiquidation", and one failure ends the trade subscription.
     abstract static class TradeQuantityMixin {
         TradeQuantityMixin(@JsonProperty("feed") String feed, @JsonProperty("product_id") String productId,
                            @JsonProperty("uid") String uid, @JsonProperty("side") KrakenFuturesStreamingSide side,
-                           @JsonProperty("type") KrakenFuturesStreamingType type, @JsonProperty("seq") Long seq,
+                           @JsonProperty("type") @JsonDeserialize(using = LenientTradeTypeDeserializer.class)
+                           KrakenFuturesStreamingType type, @JsonProperty("seq") Long seq,
                            @JsonProperty("time") Date time, @JsonProperty("price") BigDecimal price,
                            @JsonProperty("qty") BigDecimal qty) {
+        }
+    }
+
+    //not JsonFormat.Feature.READ_UNKNOWN_ENUM_VALUES_AS_NULL: needs Jackson 2.15, some engines run 2.12
+    static class LenientTradeTypeDeserializer extends JsonDeserializer<KrakenFuturesStreamingType> {
+        @Override
+        public KrakenFuturesStreamingType deserialize(JsonParser parser, DeserializationContext context)
+                throws IOException {
+            String value = parser.getValueAsString();
+            for (KrakenFuturesStreamingType type : KrakenFuturesStreamingType.values()) {
+                if (type.name().equals(value)) {
+                    return type;
+                }
+            }
+            return null;
         }
     }
 
