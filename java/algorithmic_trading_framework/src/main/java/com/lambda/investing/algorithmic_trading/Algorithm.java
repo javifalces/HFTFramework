@@ -2248,7 +2248,12 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
     }
 
     public boolean onPosition(Map<String, Double> positions) {
-        Set<String> instrumentPks = instrumentToManager.keySet();
+        //managers are created lazily: at init() only getInstruments() knows what we trade
+        Set<String> instrumentPks = new HashSet<>(instrumentToManager.keySet());
+        Set<Instrument> ownInstruments = getInstruments();
+        if (ownInstruments != null) {
+            ownInstruments.forEach(ownInstrument -> instrumentPks.add(ownInstrument.getPrimaryKey()));
+        }
         for (String instrumentPK : instrumentPks) {
             Instrument instrument = Instrument.getInstrument(instrumentPK);
             if (instrument == null) {
@@ -2264,8 +2269,11 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
 
             PnlSnapshot pnlSnapshot = portfolioManager.getLastPnlSnapshot(instrumentPK);
             if (pnlSnapshot == null) {
-                //instrument not yet in portfolioManager, will be added later when first trade is processed
-                continue;
+                if (Math.abs(position) > 1e-6) {
+                    logger.info("onPosition initial position {} = {}", instrumentPK, position);
+                    portfolioManager.setInitialPosition(instrumentPK, position);
+                    algorithmNotifier.notifyObserversOnUpdatePortfolioSnapshot(portfolioManager.getPortfolioSnapshot());
+                }
             } else if (Math.abs(pnlSnapshot.netPosition - position) > 1e-6) {
                 String messagePrint = Configuration.formatLog("onPosition {} = {} but pnlSnapshot.netPosition={} -> update it", instrumentPK, position, pnlSnapshot.netPosition);
                 logger.warn(messagePrint);

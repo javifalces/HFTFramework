@@ -135,14 +135,22 @@ public class PortfolioManager {
     }
 
     private PnlSnapshot getPnlSnapshot(String instrumentPk) {
-        PnlSnapshot pnlSnapshot = instrumentPnlSnapshotMap.get(instrumentPk);
-        if (pnlSnapshot == null) {
-            pnlSnapshot = new PnlSnapshotOrders(instrumentPk);
+        //atomic: broker position answers and depth updates arrive on different threads
+        return instrumentPnlSnapshotMap.computeIfAbsent(instrumentPk, key -> {
+            PnlSnapshot pnlSnapshot = new PnlSnapshotOrders(key);
             pnlSnapshot.setBacktest(isBacktest);
             pnlSnapshot.setPaper(isPaper);
-            instrumentPnlSnapshotMap.put(instrumentPk, pnlSnapshot);
-        }
-        return pnlSnapshot;
+            return pnlSnapshot;
+        });
+    }
+
+    /**
+     * Registers a position held before any depth or trade of the instrument was processed.
+     */
+    public void setInitialPosition(String instrumentPk, double position) {
+        PnlSnapshot pnlSnapshot = getPnlSnapshot(getInstrumentKey(instrumentPk));
+        pnlSnapshot.setNetPosition(position);
+        pnlSnapshot.setAlgorithmInfo(algorithm.getAlgorithmInfo());
     }
 
     public void updateDepth(Depth depth) {
