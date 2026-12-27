@@ -136,16 +136,20 @@ public class KrakenFuturesXChangeTradingEngine extends XChangeTradingEngine {
             case Send:
                 return send(orderRequest);
             case Cancel:
-                if (!cancel(orderRequest)) {
-                    reject(orderRequest, ExecutionReportStatus.CancelRejected, "order could not be cancelled");
+                String cancelError = cancel(orderRequest);
+                if (cancelError != null) {
+                    reject(orderRequest, ExecutionReportStatus.CancelRejected,
+                            "order could not be cancelled: " + cancelError);
                     return false;
                 }
                 notifyCancelled(orderRequest);
                 return true;
             case Modify:
                 //cancel + new: XChange 5.2.5 changeOrder() doesn't report whether Kraken applied the edit
-                if (!cancel(orderRequest)) {
-                    reject(orderRequest, ExecutionReportStatus.Rejected, "order to modify could not be cancelled");
+                String modifyError = cancel(orderRequest);
+                if (modifyError != null) {
+                    reject(orderRequest, ExecutionReportStatus.Rejected,
+                            "order to modify could not be cancelled: " + modifyError);
                     return false;
                 }
                 if (!send(orderRequest)) {
@@ -196,12 +200,15 @@ public class KrakenFuturesXChangeTradingEngine extends XChangeTradingEngine {
         }
     }
 
-    private boolean cancel(OrderRequest orderRequest) {
+    /**
+     * @return null if cancelled, otherwise why not (the algorithm needs it to detect rate limits)
+     */
+    private String cancel(OrderRequest orderRequest) {
         String origClientOrderId = orderRequest.getOrigClientOrderId();
         LiveOrder order = origClientOrderId == null ? null : orders.get(origClientOrderId);
         if (order == null || order.exchangeOrderId == null) {
             logger.warn("cant cancel unknown order {}", origClientOrderId);
-            return false;
+            return "unknown order";
         }
         try {
             KrakenFuturesCancel response = ((KrakenFuturesTradeServiceRaw) tradeService)
@@ -210,12 +217,12 @@ public class KrakenFuturesXChangeTradingEngine extends XChangeTradingEngine {
             String status = response.getCancelStatus().getStatus();
             if (!"cancelled".equals(status)) {
                 logger.warn("order {} not cancelled: {}", origClientOrderId, status);
-                return false;
+                return status;
             }
-            return true;
+            return null;
         } catch (Exception e) {
             logger.error("error cancelling order {}", origClientOrderId, e);
-            return false;
+            return String.valueOf(e.getMessage());
         }
     }
 

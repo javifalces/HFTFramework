@@ -222,6 +222,11 @@ public class Instrument {
     public double roundQty(double qty, RoundingMode roundingMode) {
 //		return Math.round(price / getQuantityTick()) * getQuantityTick();
 
+        //lot sizes above 1 (ex: 100) need a multiple of the tick, not decimal places
+        if (quantityTick > 1) {
+            BigDecimal tick = BigDecimal.valueOf(quantityTick);
+            return BigDecimal.valueOf(qty).divide(tick, 0, roundingMode).multiply(tick).doubleValue();
+        }
         int places = getNumberDecimalsQty();
         return round(qty, places, roundingMode);
     }

@@ -164,6 +164,26 @@ public class ImplementationShortfallExecutorTest extends AbstractExecutorTest {
         Assert.assertFalse("execution should end after max Rejected retries", executor.isExecuting());
     }
 
+    @Test
+    public void testRateLimitRejectionPausesAndRetriesLater() {
+        ImplementationShortfallExecutor executor = createIS(0.0);
+        long t0 = timeService.getCurrentTimestamp();
+        executor.onDepthUpdate(createDepth(BEST_BID, BEST_ASK, t0));
+        executor.increasePosition(t0, Verb.Buy, TOTAL_QTY, BEST_ASK);
+        OrderRequest order = tradingEngine.getLastSentOrder();
+        tradingEngine.clearSentOrders();
+
+        executor.onExecutionReportUpdate(createRejectedReport(order.getClientOrderId(),
+                "HTTP status code was not OK: 429"));
+        advanceTimeAndSendDepth(executor, t0 + 500);
+        Assert.assertEquals("nothing sent while paused", 0, tradingEngine.getSentOrders().size());
+
+        advanceTimeAndSendDepth(executor, t0 + 2_500);
+        Assert.assertEquals("retried after the pause", 1, tradingEngine.getSentOrders().size());
+        Assert.assertEquals(OrderRequestAction.Send, tradingEngine.getLastSentOrder().getOrderRequestAction());
+        Assert.assertTrue(executor.isExecuting());
+    }
+
     // ------------------------------------------------------------------
     // cancelAll
     // ------------------------------------------------------------------

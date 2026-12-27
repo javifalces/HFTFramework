@@ -143,6 +143,8 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
 
     protected final Object lockLatchPosition = new Object();
     protected CountDownLatch lastPositionUpdateCountDown = new CountDownLatch(1);
+    private volatile Map<String, Double> lastReceivedPositions;
+    private boolean initialPositionLogged = false;
 
     private static final long REQUESTED_CANDLES_TIMEOUT_SECONDS = 30;
     private final Object lockLatchCandles = new Object();
@@ -1422,6 +1424,14 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
     }
 
 
+    public static final long RATE_LIMIT_BACKOFF_MS = 2_000;
+    private static final java.util.regex.Pattern RATE_LIMIT_REJECTION = java.util.regex.Pattern.compile(
+            "\\b429\\b|too many requests|rate ?limit|apiLimitExceeded", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    public static boolean isRateLimitRejection(String rejectReason) {
+        return rejectReason != null && RATE_LIMIT_REJECTION.matcher(rejectReason).find();
+    }
+
     protected void retryExecutionReportRejected(ExecutionReport executionReport, long delayMs) {
         boolean isRejected = executionReport.getExecutionReportStatus().equals(ExecutionReportStatus.Rejected);
         if (isRejected) {
@@ -1448,7 +1458,10 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
                     }
                 };
 
-                ThreadUtils.schedule("retry_rejected", methodRun, delayMs);
+                long pauseMs = isRateLimitRejection(executionReport.getRejectReason())
+                        ? Math.max(delayMs, RATE_LIMIT_BACKOFF_MS)
+                        : delayMs;
+                ThreadUtils.schedule("retry_rejected", methodRun, pauseMs);
             } else {
                 System.err.println(Configuration.formatLog("{} not found to retry!   instrument orders map of size {}",
                         executionReport.getClientOrderId(), instrumentSendOrders.size()));
@@ -2293,6 +2306,13 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
                     logger.warn("[{}] timed out after {}s waiting for {} answer -> proceeding with last-known position",
                             algorithmInfo, requestPositionTimeoutSeconds, REQUESTED_POSITION_INFO);
                 }
+                if (!isPaper && !initialPositionLogged && lastReceivedPositions != null) {
+                    String initialPositionLog = Configuration.formatLog("[{}] initial position received: {}",
+                            algorithmInfo, new TreeMap<>(lastReceivedPositions));
+                    logger.info(initialPositionLog);
+                    System.out.println(initialPositionLog);
+                    initialPositionLogged = true;
+                }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
@@ -2323,6 +2343,7 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
                     positionsLog.append("\n\t").append(key).append(" = ").append(value));
             logger.info(positionsLog.toString());
             System.out.println(positionsLog);
+            lastReceivedPositions = positions;
             return onPosition(positions);
         }
         if (header.startsWith(REQUESTED_PORTFOLIO_INFO + ".") || header.endsWith(REQUESTED_PORTFOLIO_INFO)) {

@@ -1,5 +1,6 @@
 package com.lambda.investing.algorithmic_trading.factor_investing.executors;
 
+import com.lambda.investing.algorithmic_trading.Algorithm;
 import com.lambda.investing.algorithmic_trading.AlgorithmConnectorConfiguration;
 import com.lambda.investing.algorithmic_trading.time_service.TimeServiceIfc;
 import com.lambda.investing.model.asset.Instrument;
@@ -50,7 +51,9 @@ import lombok.Getter;
  * A price that reaches or crosses the opposite best (buy &gt;= ask, sell &lt;= bid) is sent as is, i.e. it
  * executes aggressively; otherwise it is capped by the modification limit. At
  * {@code elapsed >= totalDurationMs} the passive order is cancelled and a market order for the remaining
- * quantity is sent, so the execution always completes. Modifications are sent only if the new price differs by at
+ * quantity is sent, so the execution always completes. Rate limit (HTTP 429) rejections pause the execution with
+ * an exponential backoff (2 s up to 30 s) and are retried on a later depth update, without consuming the reject
+ * retries; the safety timeout still applies. Modifications are sent only if the new price differs by at
  * least one tick, at most once per {@code minModifyIntervalMs}, and only against a broker-confirmed order.
  *
  * <h3>Examples: baseUrgency = 0.1, totalDurationMs = 60000 (1 min)</h3>
@@ -141,6 +144,15 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
     // Order id the last request modified; null when the last request was a new order
     private String lastRequestModifiedId;
     private boolean marketForced;
+
+    // Rate limit (429) backoff
+    public static final long MAX_RATE_LIMIT_BACKOFF_MS = 30_000;
+    private int rateLimitCount;
+    private ExecutionReport rateLimitedReport; // rejection waiting to be retried
+    private long retryAtMs;
+    private String lastCancelId;
+    private int cancelRateLimitCount;
+    private long cancelRetryAtMs; // 0 = no cancel waiting to be retried
 
     /**
      * Limit on how aggressive the order price may get when it is modified.
@@ -269,6 +281,8 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
         rejectRetryCount = 0;
         lastRequestModifiedId = null;
         marketForced = false;
+        rateLimitCount = 0;
+        rateLimitedReport = null;
         currentVerb = verb;
         currentQuantity = quantity;
         limitPrice = price;
@@ -393,14 +407,12 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
     private void retryAfterReject(ExecutionReport executionReport) {
         long now = timeService.getCurrentTimestamp();
         if (marketForced) {
-            rejectRetryCount++;
             logger.warn("{} {} IS market order REJECTED: {} -> retry {}/{}", getCurrentTime(), instrument,
                     executionReport.getRejectReason(), rejectRetryCount, maxRejectRetries);
             sendMarketOrder(now, null);
             return;
         }
         double price = computeOrderPrice(now);
-        rejectRetryCount++;
         logger.warn("{} {} IS REJECTED: {} -> retry {}/{} qty={} price={}", getCurrentTime(), instrument,
                 executionReport.getRejectReason(), rejectRetryCount, maxRejectRetries, currentQuantity, price);
         if (lastRequestModifiedId == null) {
@@ -418,12 +430,47 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
         }
     }
 
+    private static long rateLimitBackoffMs(int previousRejections) {
+        return Math.min(Algorithm.RATE_LIMIT_BACKOFF_MS << Math.min(previousRejections, 4), MAX_RATE_LIMIT_BACKOFF_MS);
+    }
+
+    private void pauseAfterRateLimit(ExecutionReport executionReport) {
+        long delayMs = rateLimitBackoffMs(rateLimitCount++);
+        rateLimitedReport = executionReport;
+        retryAtMs = timeService.getCurrentTimestamp() + delayMs;
+        // the order we tried to modify may still be live: track its fills while paused
+        activeClientOrderId = lastRequestModifiedId;
+        activeConfirmedClientOrderId = lastRequestModifiedId;
+        logger.warn("{} {} IS REJECTED by rate limit: {} -> retry in {} ms", getCurrentTime(), instrument,
+                executionReport.getRejectReason(), delayMs);
+    }
+
+    private void sendCancel(long timestamp, String idToCancel) {
+        lastCancelId = idToCancel;
+        this.sendOrderRequest(OrderRequest.createCancel(timestamp, algorithmInfo, instrument, idToCancel));
+    }
+
     @Override
     public boolean onExecutionReportUpdate(ExecutionReport executionReport) {
         if (!executionReport.getInstrument().equalsIgnoreCase(instrument.getPrimaryKey())) return false;
         logExecutionReport(executionReport);
 
         String clOrId = executionReport.getClientOrderId();
+        String origClOrId = executionReport.getOrigClientOrderId();
+        if (executionReport.getExecutionReportStatus() == ExecutionReportStatus.CancelRejected
+                && lastCancelId != null && lastCancelId.equals(origClOrId)
+                && Algorithm.isRateLimitRejection(executionReport.getRejectReason())) {
+            cancelRetryAtMs = timeService.getCurrentTimestamp() + rateLimitBackoffMs(cancelRateLimitCount++);
+        }
+        // A modify whose new order failed: the previous order is gone, so the retry must be a new order
+        if (executionReport.getExecutionReportStatus() == ExecutionReportStatus.Cancelled
+                && lastRequestModifiedId != null && lastRequestModifiedId.equals(origClOrId)) {
+            if (origClOrId.equals(activeClientOrderId)) {
+                activeClientOrderId = null;
+                activeConfirmedClientOrderId = null;
+            }
+            lastRequestModifiedId = null;
+        }
         if (activeClientOrderId == null || !clOrId.equals(activeClientOrderId)) {
             logger.debug("{} {} IS ignoring ER {} for {} (active={})", getCurrentTime(), instrument,
                     executionReport.getExecutionReportStatus(), clOrId, activeClientOrderId);
@@ -438,6 +485,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
         boolean isConfirmed = status == ExecutionReportStatus.Active || status == ExecutionReportStatus.PartialFilled;
         if (isConfirmed) {
             activeConfirmedClientOrderId = clOrId;
+            rateLimitCount = 0;
             if (status == ExecutionReportStatus.PartialFilled && executionReport.getLastQuantity() > 0) {
                 totalFilledQuantity += executionReport.getLastQuantity();
                 totalFilledValue += executionReport.getPrice() * executionReport.getLastQuantity();
@@ -467,7 +515,10 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
         }
 
         if (status == ExecutionReportStatus.Rejected) {
-            if (rejectRetryCount < maxRejectRetries) {
+            if (Algorithm.isRateLimitRejection(executionReport.getRejectReason())) {
+                pauseAfterRateLimit(executionReport);
+            } else if (rejectRetryCount < maxRejectRetries) {
+                rejectRetryCount++;
                 retryAfterReject(executionReport);
             } else if (lastRequestModifiedId != null && !marketForced) {
                 // the order we tried to modify may still be live: keep it (no more modifies) until the deadline
@@ -496,9 +547,26 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
     @Override
     public boolean onDepthUpdate(Depth depth) {
         boolean output = super.onDepthUpdate(depth);
+        long now = timeService.getCurrentTimestamp();
+        if (cancelRetryAtMs != 0 && now >= cancelRetryAtMs) {
+            cancelRetryAtMs = 0;
+            sendCancel(depth.getTimestamp(), lastCancelId);
+        }
+        if (isExecuting && rateLimitedReport != null) {
+            if (now >= retryAtMs) {
+                ExecutionReport rejected = rateLimitedReport;
+                rateLimitedReport = null;
+                if (!marketForced && now - executionStartTimestampMs >= totalDurationMs) {
+                    sendMarketOrder(depth.getTimestamp(), lastRequestModifiedId);
+                } else {
+                    lastModifyTimestampMs = now;
+                    retryAfterReject(rejected);
+                }
+            }
+            return output;
+        }
         if (!isExecuting || activeClientOrderId == null || marketForced) return output;
 
-        long now = timeService.getCurrentTimestamp();
         double newPrice = computeOrderPrice(now);
 
         // Only modify against a broker-confirmed order: modifying an unacknowledged id caused
@@ -540,7 +608,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
     private void sendMarketOrder(long timestamp, String idToCancel) {
         marketForced = true;
         if (idToCancel != null) {
-            this.sendOrderRequest(OrderRequest.createCancel(timestamp, algorithmInfo, instrument, idToCancel));
+            sendCancel(timestamp, idToCancel);
         }
         OrderRequest marketOrder = OrderRequest.createMarketOrderRequest(
                 timestamp, algorithmInfo, instrument, currentVerb, currentQuantity);
@@ -580,12 +648,10 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
         long timestamp = timeService.getCurrentTimestamp();
         if (activeConfirmedClientOrderId != null) {
             logger.info("IS cancelling activeConfirmedClientOrderId {}", activeConfirmedClientOrderId);
-            OrderRequest cancel = OrderRequest.createCancel(timestamp, algorithmInfo, instrument, activeConfirmedClientOrderId);
-            this.sendOrderRequest(cancel);
+            sendCancel(timestamp, activeConfirmedClientOrderId);
         } else if (activeClientOrderId != null) {
             logger.info("IS cancelling activeClientOrderId {}", activeClientOrderId);
-            OrderRequest cancel = OrderRequest.createCancel(timestamp, algorithmInfo, instrument, activeClientOrderId);
-            this.sendOrderRequest(cancel);
+            sendCancel(timestamp, activeClientOrderId);
         }
         finish();
         return true;
@@ -593,6 +659,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
 
     private void finish() {
         isExecuting = false;
+        rateLimitedReport = null;
         activeClientOrderId = null;
         activeConfirmedClientOrderId = null;
     }

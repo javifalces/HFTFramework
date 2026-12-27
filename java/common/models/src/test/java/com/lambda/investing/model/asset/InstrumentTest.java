@@ -82,6 +82,15 @@ class InstrumentTest {
     }
 
     @Test
+    void roundQtyLotSizeAboveOne() {
+        Instrument lot = new Instrument();
+        lot.setQuantityTick(100);
+        assertEquals(11700.0, lot.roundQty(11701.04));
+        assertEquals(11800.0, lot.roundQty(11750));
+        assertEquals(11700.0, lot.roundQty(11799, java.math.RoundingMode.DOWN));
+    }
+
+    @Test
     void roundQty() {
         assertEquals(0.01, instrument.roundQty(0.009));
         assertEquals(0.01, instrument.roundQty(0.011));
