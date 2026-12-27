@@ -2278,7 +2278,7 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
                 String messagePrint = Configuration.formatLog("onPosition {} = {} but pnlSnapshot.netPosition={} -> update it", instrumentPK, position, pnlSnapshot.netPosition);
                 logger.warn(messagePrint);
                 System.out.println("WARNING: " + messagePrint);
-                pnlSnapshot.netPosition = position;
+                pnlSnapshot.setExternalPosition(position);
                 algorithmNotifier.notifyObserversOnUpdatePortfolioSnapshot(portfolioManager.getPortfolioSnapshot());
             }
         }
@@ -2316,7 +2316,7 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
                 }
                 if (!isPaper && !initialPositionLogged && lastReceivedPositions != null) {
                     String initialPositionLog = Configuration.formatLog("[{}] initial position received: {}",
-                            algorithmInfo, new TreeMap<>(lastReceivedPositions));
+                            algorithmInfo, positionsToLog(lastReceivedPositions));
                     logger.info(initialPositionLog);
                     System.out.println(initialPositionLog);
                     initialPositionLogged = true;
@@ -2326,6 +2326,17 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
             }
         }
 
+    }
+
+    /**
+     * Positions of the instrumentPks parameter, or all of them when it is not set.
+     */
+    private Map<String, Double> positionsToLog(Map<String, Double> positions) {
+        Map<String, Double> output = new TreeMap<>(positions);
+        if (instrumentPks != null && instrumentPks.length > 0) {
+            output.keySet().retainAll(Arrays.asList(instrumentPks));
+        }
+        return output;
     }
 
     @Override
@@ -2345,9 +2356,10 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
                 positions.put((String) entry.getKey(), ((Number) entry.getValue()).doubleValue());
             }
 
+            Map<String, Double> loggedPositions = positionsToLog(positions);
             StringBuilder positionsLog = new StringBuilder(Configuration.formatLog(
-                    "[{}] received position from broker ({} entries):", getCurrentTime(), positions.size()));
-            new TreeMap<>(positions).forEach((key, value) ->
+                    "[{}] received position from broker ({} entries):", getCurrentTime(), loggedPositions.size()));
+            loggedPositions.forEach((key, value) ->
                     positionsLog.append("\n\t").append(key).append(" = ").append(value));
             logger.info(positionsLog.toString());
             System.out.println(positionsLog);

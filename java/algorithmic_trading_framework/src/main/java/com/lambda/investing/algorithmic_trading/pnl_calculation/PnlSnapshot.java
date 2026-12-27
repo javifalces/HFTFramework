@@ -123,6 +123,39 @@ public class PnlSnapshot {
         this.netPosition = netPosition;
     }
 
+    /**
+     * Position reported by the broker instead of built from our own fills. Until we trade, it is the whole
+     * cost basis: valued at the current price, or at the first price seen if there is none yet.
+     */
+    public synchronized void setExternalPosition(double position) {
+        netPosition = position;
+        if (numberOfTrades.get() == 0) {
+            clearCostBasis();
+            if (lastDepth != null && lastDepth.isDepthFilled()) {
+                seedCostBasis(lastDepth.getMidPrice());
+            }
+        }
+    }
+
+    protected void clearCostBasis() {
+        avgOpenPrice = 0.0;
+        netInvestment = 0.0;
+        grossInvestment = 0.0;
+        unrealizedPnl = 0.0;
+        unrealizedFees = 0.0;
+        totalPnl = realizedPnl;
+        totalFees = realizedFees;
+    }
+
+    protected void seedCostBasis(double price) {
+        if (netPosition == 0 || avgOpenPrice != 0 || !(price > 0) || !Double.isFinite(price)) {
+            return;
+        }
+        avgOpenPrice = price;
+        netInvestment = netPosition * price;
+        grossInvestment = Math.abs(netInvestment);
+    }
+
     public void setAlgorithmInfo(String algorithmInfo) {
         this.algorithmInfo = algorithmInfo;
     }
@@ -374,6 +407,7 @@ public class PnlSnapshot {
         if (executionReport.getVerb().equals(Verb.Sell)) {
             quantityWithDirection = -1 * quantityWithDirection;
         }
+        seedCostBasis(executionReport.getPrice());
         double newPosition = netPosition + quantityWithDirection;
 
         boolean isClosePosition = newPosition == 0;//close pnl is saved when we have position ==0
@@ -487,6 +521,7 @@ public class PnlSnapshot {
         }
 
         double lastPrice = depth.getMidPrice();
+        seedCostBasis(lastPrice);
         if (lastPrice != 0 && avgOpenPrice != 0 && Double.isFinite(lastPrice) && Double.isFinite(avgOpenPrice)) {
             lastPriceForUnrealized = lastPrice;
             boolean lastPriceSideFound = false;

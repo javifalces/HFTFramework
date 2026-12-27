@@ -149,7 +149,7 @@ public class PortfolioManager {
      */
     public void setInitialPosition(String instrumentPk, double position) {
         PnlSnapshot pnlSnapshot = getPnlSnapshot(getInstrumentKey(instrumentPk));
-        pnlSnapshot.setNetPosition(position);
+        pnlSnapshot.setExternalPosition(position);
         pnlSnapshot.setAlgorithmInfo(algorithm.getAlgorithmInfo());
     }
 

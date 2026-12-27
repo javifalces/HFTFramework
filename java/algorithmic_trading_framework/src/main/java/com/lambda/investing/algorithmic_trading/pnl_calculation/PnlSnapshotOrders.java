@@ -22,6 +22,26 @@ public class PnlSnapshotOrders extends PnlSnapshot {
 		openFees = new TreeMap<>();
 	}
 
+	@Override
+	protected void clearCostBasis() {
+		super.clearCostBasis();
+		openBuys.clear();
+		openSells.clear();
+		openFees.clear();
+	}
+
+	@Override
+	protected void seedCostBasis(double price) {
+		if (avgOpenPrice != 0) {
+			return;
+		}
+		super.seedCostBasis(price);
+		if (avgOpenPrice != 0) {
+			//without an open order, closing the inherited position would realize no pnl
+			(netPosition > 0 ? openBuys : openSells).put(avgOpenPrice, Math.abs(netPosition));
+		}
+	}
+
 	private double updateClosePosition(ExecutionReport executionReport, double quantityMultiplier) {
 
 		double quantityWithDirection = executionReport.getLastQuantity();
@@ -182,6 +202,7 @@ public class PnlSnapshotOrders extends PnlSnapshot {
 		if (executionReport.getVerb().equals(Verb.Sell)) {
 			quantityWithDirection = -1 * quantityWithDirection;
 		}
+		seedCostBasis(executionReport.getPrice());
 		double newPosition = netPosition + quantityWithDirection;
 //		logger.info("{} {} new position: {}", executionReport.getInstrument(),executionReport.getClientOrderId(), newPosition);
 
@@ -355,6 +376,7 @@ public class PnlSnapshotOrders extends PnlSnapshot {
 		}
 
 		double lastPrice = depth.getMidPrice();
+		seedCostBasis(lastPrice);
 		if (lastPrice != 0 && avgOpenPrice != 0 && Double.isFinite(lastPrice) && Double.isFinite(avgOpenPrice)) {
 			updateOpenPosition(depth, quantityMultiplier);
 		}
