@@ -151,6 +151,13 @@ public abstract class XChangeBrokerConnector {
 
     }
 
+    /**
+     * Called before each market data subscription. No-op by default: {@link StreamingExchange#isAlive()} is not
+     * reliable on every exchange (see {@link #isAlive}).
+     */
+    public void awaitConnection() {
+    }
+
     public Observable<Trade> getTrades(CurrencyPair currencyPair) {
         return webSocketClient.getStreamingMarketDataService().getTrades(currencyPair);
     }

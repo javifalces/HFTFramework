@@ -34,6 +34,7 @@ import java.util.Date;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /**
  * Kraken Futures linear perpetuals (PF_*). XChange identifies them as {@link FuturesContract}, the rest of the
@@ -49,6 +50,7 @@ public class KrakenFuturesBrokerConnector extends XChangeBrokerConnector {
             TimeUnit.MILLISECONDS);
 
     private static final int MAX_FRAME_LENGTH = 8 * 1024 * 1024;
+    private static final long RECONNECT_TIMEOUT_MS = 60_000L;
 
     static {
         StreamingObjectMapperHelper.getObjectMapper()
@@ -95,10 +97,17 @@ public class KrakenFuturesBrokerConnector extends XChangeBrokerConnector {
             return SHARED_NONCE_FACTORY;
         }
 
+        private Consumer<Object> stateListener;
+
         @Override
         public Completable connect(ProductSubscription... args) {
             Completable connection = super.connect(args);
             raiseMaxFrameLength(this);
+            //the streaming service only exists from here on
+            if (stateListener != null) {
+                connectionStateObservable().subscribe(stateListener::accept);
+                reconnectFailure().subscribe(stateListener::accept);
+            }
             return connection;
         }
     }
@@ -133,6 +142,28 @@ public class KrakenFuturesBrokerConnector extends XChangeBrokerConnector {
         return new FuturesContract(currencyPair, "PERP");
     }
 
+    //XChange registers a channel subscribed while disconnected with a dead emitter: it never delivers, not even
+    //after the automatic reconnection
+    @Override
+    public void awaitConnection() {
+        if (isAlive(webSocketClient)) {
+            return;
+        }
+        logger.warn("Kraken Futures websocket is down, waiting for reconnection before subscribing");
+        long deadline = System.currentTimeMillis() + RECONNECT_TIMEOUT_MS;
+        while (!isAlive(webSocketClient)) {
+            if (System.currentTimeMillis() > deadline) {
+                throw new IllegalStateException("Kraken Futures websocket not reconnected");
+            }
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("interrupted waiting for Kraken Futures reconnection", e);
+            }
+        }
+    }
+
     @Override
     public Observable<Trade> getTrades(CurrencyPair currencyPair) {
         Instrument contract = toContract(currencyPair);
@@ -154,8 +185,13 @@ public class KrakenFuturesBrokerConnector extends XChangeBrokerConnector {
     protected void setPrivateAccountInfo() {
         exchangeSpecification = specification(new SharedNonceKrakenFuturesStreamingExchange());
         streamingExchange = StreamingExchangeFactory.INSTANCE.createExchange(exchangeSpecification);
+        logConnectionChanges((SharedNonceKrakenFuturesStreamingExchange) streamingExchange);
         exchange = ExchangeFactory.INSTANCE.createExchange(specification(new SharedNonceKrakenFuturesExchange()));
         marketDataService = exchange.getMarketDataService();
+    }
+
+    private void logConnectionChanges(SharedNonceKrakenFuturesStreamingExchange streaming) {
+        streaming.stateListener = event -> logger.warn("Kraken Futures websocket: {}", String.valueOf(event));
     }
 
     private ExchangeSpecification specification(KrakenFuturesExchange prototype) {

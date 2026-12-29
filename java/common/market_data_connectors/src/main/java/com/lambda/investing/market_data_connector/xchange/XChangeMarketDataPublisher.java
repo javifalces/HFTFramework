@@ -257,6 +257,7 @@ public class XChangeMarketDataPublisher extends AbstractMarketDataConnectorPubli
 
 		for (CurrencyPair currencyPair : brokerConnector.getPairs()) {
 			Instrument instrument = brokerConnector.getCurrencyPairToInstrument().get(currencyPair);
+			brokerConnector.awaitConnection();
 			try {
 				Disposable subscriptionTrade = brokerConnector.getTrades(currencyPair)
 						.subscribe(trade -> onTradeResponse(instrument, trade),
@@ -272,6 +273,7 @@ public class XChangeMarketDataPublisher extends AbstractMarketDataConnectorPubli
 		//register to depth
 		for (CurrencyPair currencyPair : brokerConnector.getPairs()) {
 			Instrument instrument = brokerConnector.getCurrencyPairToInstrument().get(currencyPair);
+			brokerConnector.awaitConnection();
 			try {
 				Disposable subscriptionDepth = brokerConnector.getOrderBook(currencyPair).subscribe(orderBook -> onDepthResponse(instrument, orderBook),
 								throwable -> logger.error("Error in depth subscription", throwable));

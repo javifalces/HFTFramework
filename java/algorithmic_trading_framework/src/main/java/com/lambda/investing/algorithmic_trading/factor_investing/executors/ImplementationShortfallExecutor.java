@@ -346,7 +346,8 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
         if (crossing) {
             // Calculated price crosses the spread: send it as is and let the engine execute aggressively
             double crossingPrice = instrument.roundPrice(targetPrice);
-            if (crossingPrice != lastLoggedCrossingPrice) {
+            // Log moves of at least one tick (half tick absorbs floating point noise); negated so the initial NaN logs
+            if (!(Math.abs(crossingPrice - lastLoggedCrossingPrice) < instrument.getPriceTick() / 2)) {
                 lastLoggedCrossingPrice = crossingPrice;
                 logger.info("{} {} IS calculated price {} crosses the spread (bid={} ask={}) -> sending aggressive, boundary {} not applied",
                         getCurrentTime(), instrument, crossingPrice,
