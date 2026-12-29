@@ -4,6 +4,7 @@ import com.lambda.investing.algorithmic_trading.factor_investing.executors.stati
 import com.lambda.investing.algorithmic_trading.time_service.TimeService;
 import com.lambda.investing.model.market_data.Depth;
 import com.lambda.investing.model.trading.ExecutionReport;
+import com.lambda.investing.model.trading.ExecutionReportStatus;
 import com.lambda.investing.model.trading.OrderRequest;
 import com.lambda.investing.model.trading.OrderRequestAction;
 import com.lambda.investing.model.trading.Verb;
@@ -209,6 +210,50 @@ public class ImplementationShortfallExecutorTest extends AbstractExecutorTest {
         Assert.assertEquals("retried after the pause", 1, tradingEngine.getSentOrders().size());
         Assert.assertEquals(OrderRequestAction.Send, tradingEngine.getLastSentOrder().getOrderRequestAction());
         Assert.assertTrue(executor.isExecuting());
+    }
+
+    @Test
+    public void testFillOfReplacedOrderCompletesExecution() {
+        ImplementationShortfallExecutor executor = createIS(0.0);
+        String replacedId = sendModify(executor);
+
+        executor.onExecutionReportUpdate(createCFReport(replacedId, BEST_BID, TOTAL_QTY));
+        Assert.assertFalse("the replaced order filled everything", executor.isExecuting());
+
+        tradingEngine.clearSentOrders();
+        advanceTimeAndSendDepth(executor, timeService.getCurrentTimestamp() + TOTAL_DURATION_MS);
+        Assert.assertEquals("no market order for an already filled quantity",
+                0, tradingEngine.getSentOrders().size());
+    }
+
+    @Test
+    public void testPartialFillOfReplacedOrderReducesRemainingQuantity() {
+        ImplementationShortfallExecutor executor = createIS(0.0);
+        long t0 = timeService.getCurrentTimestamp();
+        String replacedId = sendModify(executor);
+
+        ExecutionReport partial = createActiveReport(replacedId, BEST_BID, TOTAL_QTY);
+        partial.setExecutionReportStatus(ExecutionReportStatus.PartialFilled);
+        partial.setLastQuantity(2.0);
+        executor.onExecutionReportUpdate(partial);
+
+        tradingEngine.clearSentOrders();
+        advanceTimeAndSendDepth(executor, t0 + TOTAL_DURATION_MS);
+        Assert.assertEquals(TOTAL_QTY - 2.0, tradingEngine.getLastSentOrder().getQuantity(), 1e-9);
+    }
+
+    /**
+     * @return id of the order that has a modify in flight
+     */
+    private String sendModify(ImplementationShortfallExecutor executor) {
+        long t0 = timeService.getCurrentTimestamp();
+        executor.onDepthUpdate(createDepth(BEST_BID, BEST_ASK, t0));
+        executor.increasePosition(t0, Verb.Buy, TOTAL_QTY, BEST_ASK);
+        OrderRequest order = tradingEngine.getLastSentOrder();
+        executor.onExecutionReportUpdate(createActiveReport(order.getClientOrderId(), order.getPrice(), TOTAL_QTY));
+        advanceTimeAndSendDepth(executor, t0 + (long) (TOTAL_DURATION_MS * 0.9));
+        Assert.assertEquals(OrderRequestAction.Modify, tradingEngine.getLastSentOrder().getOrderRequestAction());
+        return order.getClientOrderId();
     }
 
     // ------------------------------------------------------------------

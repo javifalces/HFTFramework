@@ -1,5 +1,7 @@
 package com.lambda.investing.algorithmic_trading.factor_investing.executors;
 
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Set;
 import com.lambda.investing.algorithmic_trading.Algorithm;
 import com.lambda.investing.algorithmic_trading.AlgorithmConnectorConfiguration;
 import com.lambda.investing.algorithmic_trading.time_service.TimeServiceIfc;
@@ -144,6 +146,8 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
     private int rejectRetryCount;
     // Order id the last request modified; null when the last request was a new order
     private String lastRequestModifiedId;
+    // Every order of the current execution: a replaced order can still fill while its modify is in flight
+    private final Set<String> executionOrderIds = ConcurrentHashMap.newKeySet();
     private boolean marketForced;
 
     // Rate limit (429) backoff
@@ -281,6 +285,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
         modifiesDisabled = false;
         rejectRetryCount = 0;
         lastRequestModifiedId = null;
+        executionOrderIds.clear();
         marketForced = false;
         rateLimitCount = 0;
         rateLimitedReport = null;
@@ -403,6 +408,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
         OrderRequest orderRequest = OrderRequest.createLimitOrderRequest(
                 timestamp, algorithmInfo, instrument, currentVerb, qty, price);
         activeClientOrderId = orderRequest.getClientOrderId();
+        executionOrderIds.add(activeClientOrderId);
         activeOrderPrice = price;
         lastRequestModifiedId = null;
         logger.info("{} {} IS new order {} {} qty={} price={}", getCurrentTime(), instrument,
@@ -430,6 +436,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
             logger.info("{} {} IS modifyOrder (retry) {} -> {} qty={} price={}", getCurrentTime(), instrument,
                     idToModify, modifyOrder.getClientOrderId(), currentQuantity, price);
             activeClientOrderId = modifyOrder.getClientOrderId();
+            executionOrderIds.add(activeClientOrderId);
             activeConfirmedClientOrderId = null;
             activeOrderPrice = price;
             this.sendOrderRequest(modifyOrder);
@@ -477,21 +484,26 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
             }
             lastRequestModifiedId = null;
         }
-        if (activeClientOrderId == null || !clOrId.equals(activeClientOrderId)) {
+        ExecutionReportStatus status = executionReport.getExecutionReportStatus();
+        boolean isActiveOrder = clOrId.equals(activeClientOrderId);
+        boolean isFill = status == ExecutionReportStatus.PartialFilled
+                || status == ExecutionReportStatus.CompletelyFilled;
+        if (!isActiveOrder && !(isFill && executionOrderIds.contains(clOrId))) {
             logger.debug("{} {} IS ignoring ER {} for {} (active={})", getCurrentTime(), instrument,
                     executionReport.getExecutionReportStatus(), clOrId, activeClientOrderId);
             return false;
         }
 
-        ExecutionReportStatus status = executionReport.getExecutionReportStatus();
         logger.info("{} {} IS ER {} clOrdId={} price={} lastQty={} elapsed={} ms",
                 getCurrentTime(), instrument, status, clOrId, executionReport.getPrice(),
                 executionReport.getLastQuantity(), timeService.getCurrentTimestamp() - executionStartTimestampMs);
 
         boolean isConfirmed = status == ExecutionReportStatus.Active || status == ExecutionReportStatus.PartialFilled;
         if (isConfirmed) {
-            activeConfirmedClientOrderId = clOrId;
-            rateLimitCount = 0;
+            if (isActiveOrder) {
+                activeConfirmedClientOrderId = clOrId;
+                rateLimitCount = 0;
+            }
             if (status == ExecutionReportStatus.PartialFilled && executionReport.getLastQuantity() > 0) {
                 totalFilledQuantity += executionReport.getLastQuantity();
                 totalFilledValue += executionReport.getPrice() * executionReport.getLastQuantity();
@@ -595,6 +607,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
             modifyCount++;
             lastRequestModifiedId = idToModify;
             activeClientOrderId = modifyOrder.getClientOrderId();
+            executionOrderIds.add(activeClientOrderId);
             activeConfirmedClientOrderId = null;
             activeOrderPrice = newPrice;
             this.sendOrderRequest(modifyOrder);
@@ -622,6 +635,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
                 getCurrentTime(), instrument, marketOrder.getClientOrderId(), currentVerb, currentQuantity, idToCancel);
         // Cancel ERs carry another id and are ignored; fills match this market order id
         activeClientOrderId = marketOrder.getClientOrderId();
+        executionOrderIds.add(activeClientOrderId);
         activeConfirmedClientOrderId = null;
         lastRequestModifiedId = null;
         this.sendOrderRequest(marketOrder);
@@ -668,6 +682,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
         rateLimitedReport = null;
         activeClientOrderId = null;
         activeConfirmedClientOrderId = null;
+        executionOrderIds.clear();
     }
 
     public double getBaseUrgency() {
