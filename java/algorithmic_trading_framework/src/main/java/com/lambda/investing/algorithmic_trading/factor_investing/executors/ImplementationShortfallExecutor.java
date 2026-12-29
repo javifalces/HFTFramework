@@ -122,6 +122,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
     private String activeClientOrderId;
     private String activeConfirmedClientOrderId;
     private double activeOrderPrice;
+    private double lastLoggedCrossingPrice = Double.NaN;
 
     // Execution duration statistics (ms)
     private long completedExecutions;
@@ -290,6 +291,7 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
         totalFilledValue = 0.0;
         activeClientOrderId = null;
         activeConfirmedClientOrderId = null;
+        lastLoggedCrossingPrice = Double.NaN;
         executionStartTimestampMs = timestamp;
 
         decisionMidPrice = lastDepth.getMidPrice();
@@ -343,9 +345,13 @@ public class ImplementationShortfallExecutor extends AbstractExecutor {
 
         if (crossing) {
             // Calculated price crosses the spread: send it as is and let the engine execute aggressively
-            logger.info("{} {} IS calculated price {} crosses the spread (bid={} ask={}) -> sending aggressive, boundary {} not applied",
-                    getCurrentTime(), instrument, instrument.roundPrice(targetPrice),
-                    lastDepth.getBestBid(), lastDepth.getBestAsk(), getPriceBoundary());
+            double crossingPrice = instrument.roundPrice(targetPrice);
+            if (crossingPrice != lastLoggedCrossingPrice) {
+                lastLoggedCrossingPrice = crossingPrice;
+                logger.info("{} {} IS calculated price {} crosses the spread (bid={} ask={}) -> sending aggressive, boundary {} not applied",
+                        getCurrentTime(), instrument, crossingPrice,
+                        lastDepth.getBestBid(), lastDepth.getBestAsk(), getPriceBoundary());
+            }
         } else if (currentVerb == Verb.Buy) {
             // Passive: boundary is the most aggressive price allowed while waiting to be filled
             targetPrice = Math.min(targetPrice, getPriceBoundary());
