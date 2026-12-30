@@ -145,6 +145,7 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
     protected CountDownLatch lastPositionUpdateCountDown = new CountDownLatch(1);
     private volatile Map<String, Double> lastReceivedPositions;
     private boolean initialPositionLogged = false;
+    private volatile boolean brokerPositionLogged = false;
 
     private static final long REQUESTED_CANDLES_TIMEOUT_SECONDS = 30;
     private final Object lockLatchCandles = new Object();
@@ -2356,13 +2357,16 @@ public abstract class Algorithm extends AlgorithmParameters implements MarketDat
                 positions.put((String) entry.getKey(), ((Number) entry.getValue()).doubleValue());
             }
 
-            Map<String, Double> loggedPositions = positionsToLog(positions);
-            StringBuilder positionsLog = new StringBuilder(Configuration.formatLog(
-                    "[{}] received position from broker ({} entries):", getCurrentTime(), loggedPositions.size()));
-            loggedPositions.forEach((key, value) ->
-                    positionsLog.append("\n\t").append(key).append(" = ").append(value));
-            logger.info(positionsLog.toString());
-            System.out.println(positionsLog);
+            if (!brokerPositionLogged) {
+                Map<String, Double> loggedPositions = positionsToLog(positions);
+                StringBuilder positionsLog = new StringBuilder(Configuration.formatLog(
+                        "[{}] received position from broker ({} entries):", getCurrentTime(), loggedPositions.size()));
+                loggedPositions.forEach((key, value) ->
+                        positionsLog.append("\n\t").append(key).append(" = ").append(value));
+                logger.info(positionsLog.toString());
+                System.out.println(positionsLog);
+                brokerPositionLogged = true;
+            }
             lastReceivedPositions = positions;
             return onPosition(positions);
         }
