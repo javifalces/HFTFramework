@@ -1,18 +1,25 @@
 package com.lambda.investing.trading_engine_connector.xchange;
 
+import com.lambda.investing.trading_engine_connector.RateLimiter;
 import com.lambda.investing.connector.ConnectorConfiguration;
 import com.lambda.investing.connector.ConnectorProvider;
 import com.lambda.investing.connector.ConnectorPublisher;
 import com.lambda.investing.model.asset.Instrument;
 import com.lambda.investing.model.candle.Candle;
 import com.lambda.investing.model.candle.CandleType;
+import com.lambda.investing.model.trading.ExecutionReport;
+import com.lambda.investing.model.trading.ExecutionReportStatus;
+import com.lambda.investing.model.trading.OrderRequest;
+import com.lambda.investing.model.trading.OrderRequestAction;
 import com.lambda.investing.trading_engine_connector.TradingEngineConfiguration;
 import com.lambda.investing.trading_engine_connector.kraken.KrakenCandleConverter;
 import com.lambda.investing.trading_engine_connector.kraken.KrakenCandleRestClient;
 import com.lambda.investing.trading_engine_connector.kraken.KrakenOhlcResponse;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -35,14 +42,64 @@ public class KrakenXChangeTradingEngine extends XChangeTradingEngine {
 
     private final KrakenCandleRestClient krakenCandleRestClient = new KrakenCandleRestClient();
 
+    private static final int MAX_TRACKED_ORDERS = 10_000;
+    //https://support.kraken.com/articles/360045239571-trading-rate-limits, one counter per pair
+    //shortcut: Starter tier limits, the lowest ones. Intermediate is (125, 2.34) and Pro (180, 3.75).
+    private static final double SPOT_MAX_COUNTER = 60;
+    private static final double SPOT_DECAY_PER_SECOND = 1;
+    private final RateLimiter rateLimiter;
+    //clientOrderId -> when it was sent, cancelling a young order costs more
+    private final Map<String, Long> sentTimeMs = Collections.synchronizedMap(new LinkedHashMap<String, Long>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Long> eldest) {
+            return size() > MAX_TRACKED_ORDERS;
+        }
+    });
     public KrakenXChangeTradingEngine(ConnectorConfiguration orderRequestConnectorConfiguration,
                                       ConnectorProvider orderRequestConnectorProvider,
                                       ConnectorConfiguration executionReportConnectorConfiguration,
                                       ConnectorPublisher executionReportConnectorPublisher, TradingEngineConfiguration tradingEngineConfiguration,
                                       Set<Instrument> instrumentSet) {
         super(orderRequestConnectorConfiguration, orderRequestConnectorProvider, executionReportConnectorConfiguration, executionReportConnectorPublisher, tradingEngineConfiguration, instrumentSet);
+        rateLimiter = new RateLimiter(SPOT_MAX_COUNTER, SPOT_DECAY_PER_SECOND,
+                ((KrakenTradingEngineConfiguration) tradingEngineConfiguration).getRateLimitMode());
     }
 
+
+    @Override
+    public boolean orderRequest(OrderRequest orderRequest) {
+        OrderRequestAction action = orderRequest.getOrderRequestAction();
+        double cost = action == OrderRequestAction.Send || action == OrderRequestAction.Modify ? 1 : 0;
+        if (action == OrderRequestAction.Cancel || action == OrderRequestAction.Modify) {
+            String origClientOrderId = orderRequest.getOrigClientOrderId();
+            Long sent = origClientOrderId == null ? null : sentTimeMs.get(origClientOrderId);
+            //unknown age is charged as just sent
+            cost += cancelCost(sent == null ? 0 : System.currentTimeMillis() - sent);
+        }
+        String rateLimitReason = rateLimiter.acquireOrder(orderRequest.getInstrument(), cost, orderRequest);
+        if (rateLimitReason != null) {
+            ExecutionReport report = createRejectionExecutionReport(orderRequest, rateLimitReason);
+            report.setExecutionReportStatus(action == OrderRequestAction.Cancel ?
+                    ExecutionReportStatus.CancelRejected :
+                    ExecutionReportStatus.Rejected);
+            notifyExecutionReport(report);
+            return false;
+        }
+        boolean sent = super.orderRequest(orderRequest);
+        if (sent && action != OrderRequestAction.Cancel) {
+            sentTimeMs.put(orderRequest.getClientOrderId(), System.currentTimeMillis());
+        }
+        return sent;
+    }
+
+    static double cancelCost(long orderAgeMs) {
+        if (orderAgeMs < 5_000) return 8;
+        if (orderAgeMs < 10_000) return 6;
+        if (orderAgeMs < 15_000) return 5;
+        if (orderAgeMs < 45_000) return 4;
+        if (orderAgeMs < 90_000) return 2;
+        return orderAgeMs < 300_000 ? 1 : 0;
+    }
 
     @Override
     public Map<String, List<Candle>> requestCandles(Date startDate, Date endDate, Set<String> instruments,

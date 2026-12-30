@@ -1,5 +1,6 @@
 package com.lambda.investing.trading_engine_connector.xchange;
 
+import com.lambda.investing.trading_engine_connector.RateLimiter;
 import com.lambda.investing.connector.ConnectorConfiguration;
 import com.lambda.investing.connector.ConnectorProvider;
 import com.lambda.investing.connector.ConnectorPublisher;
@@ -36,6 +37,16 @@ public class KrakenFuturesXChangeTradingEngine extends XChangeTradingEngine {
 
     private static final int MAX_TRACKED = 10_000;
 
+    //Futures costs, the budget is shared by the whole account
+    private static final String RATE_LIMIT_KEY = "krakenFutures";
+    private static final double ORDER_COST = 10;
+    private static final double OPEN_POSITIONS_COST = 2;
+    //https://docs.kraken.com/api/docs/guides/futures-rate-limits, 500 cost every 10 s:
+    //200 of burst + 10 s of decay at 30/s = 500, so no window can exceed the budget
+    private static final double RATE_LIMIT_MAX_COUNTER = 200;
+    private static final double RATE_LIMIT_DECAY_PER_SECOND = 30;
+    private final RateLimiter rateLimiter;
+
     //keyed by the clientOrderId sent as Kraken's cliOrdId, registered BEFORE sending so no fill can be unknown.
     //Finished orders are kept for late fills.
     private final Map<String, LiveOrder> orders = boundedMap();
@@ -50,6 +61,8 @@ public class KrakenFuturesXChangeTradingEngine extends XChangeTradingEngine {
                                              Set<Instrument> instrumentSet) {
         super(orderRequestConnectorConfiguration, orderRequestConnectorProvider, executionReportConnectorConfiguration,
                 executionReportConnectorPublisher, tradingEngineConfiguration, instrumentSet);
+        rateLimiter = new RateLimiter(RATE_LIMIT_MAX_COUNTER, RATE_LIMIT_DECAY_PER_SECOND,
+                ((KrakenFuturesTradingEngineConfiguration) tradingEngineConfiguration).getRateLimitMode());
     }
 
     private static <V> Map<String, V> boundedMap() {
@@ -132,6 +145,15 @@ public class KrakenFuturesXChangeTradingEngine extends XChangeTradingEngine {
 
     @Override
     public boolean orderRequest(OrderRequest orderRequest) {
+        //a modify is cancel + new: reserve both before cancelling, not to stay without order while waiting
+        double cost = orderRequest.getOrderRequestAction() == OrderRequestAction.Modify ? 2 * ORDER_COST : ORDER_COST;
+        String rateLimitReason = rateLimiter.acquireOrder(RATE_LIMIT_KEY, cost, orderRequest);
+        if (rateLimitReason != null) {
+            reject(orderRequest, orderRequest.getOrderRequestAction() == OrderRequestAction.Cancel ?
+                    ExecutionReportStatus.CancelRejected :
+                    ExecutionReportStatus.Rejected, rateLimitReason);
+            return false;
+        }
         switch (orderRequest.getOrderRequestAction()) {
             case Send:
                 return send(orderRequest);
@@ -243,6 +265,9 @@ public class KrakenFuturesXChangeTradingEngine extends XChangeTradingEngine {
      */
     @Override
     public Map<String, Double> getPositionFromBroker() {
+        if (!rateLimiter.acquire(RATE_LIMIT_KEY, OPEN_POSITIONS_COST, "open positions")) {
+            return null;
+        }
         try {
             List<OpenPosition> openPositions = brokerConnector.getExchange().getTradeService().getOpenPositions()
                     .getOpenPositions();
