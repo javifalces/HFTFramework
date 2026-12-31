@@ -134,6 +134,9 @@ public class PnlSnapshot {
             if (lastDepth != null && lastDepth.isDepthFilled()) {
                 seedCostBasis(lastDepth.getMidPrice());
             }
+        } else {
+            updateGrossInvestment(Instrument.getInstrument(instrumentPk),
+                    lastDepth != null && lastDepth.isDepthFilled() ? lastDepth.getMidPrice() : lastPrice);
         }
     }
 
@@ -153,7 +156,19 @@ public class PnlSnapshot {
         }
         avgOpenPrice = price;
         netInvestment = netPosition * price;
-        grossInvestment = Math.abs(netInvestment);
+        updateGrossInvestment(Instrument.getInstrument(instrumentPk), price);
+    }
+
+    /**
+     * Open exposure at the given price (not traded turnover).
+     */
+    protected void updateGrossInvestment(Instrument instrument, double price) {
+        if (netPosition == 0) {
+            grossInvestment = 0.0;
+        } else if (price > 0 && Double.isFinite(price)) {
+            double multiplier = instrument != null ? instrument.getPnlMultiplier() : DEFAULT_QUANTITY_MULTIPLIER;
+            grossInvestment = Math.abs(netPosition * price) * multiplier;
+        }
     }
 
     public void setAlgorithmInfo(String algorithmInfo) {
@@ -427,6 +442,9 @@ public class PnlSnapshot {
             realizedPnl += realizedPnlTemp;
             netPosition = newPosition;
             lastQuantity = 0.0;
+            if (isChangeSide) {
+                avgOpenPrice = lastPrice;//the remaining position was opened by this trade
+            }
         }
 
         //			totalPnl
@@ -455,12 +473,10 @@ public class PnlSnapshot {
         }
 
         //			net investment : nets buys (added) against sells (discounted)
-        double tradeNotional = Math.abs(executionReport.getLastQuantity()) * lastPrice;
         netInvestment += quantityWithDirection * lastPrice;
-        //			gross investment : buys and sells both added in positive
-        grossInvestment += tradeNotional;
         //net position
         netPosition = newPosition;
+        updateGrossInvestment(instrument, executionReport.getPrice());
         algorithmInfo = executionReport.getAlgorithmInfo();
         //number of trades
         numberOfTrades.incrementAndGet();
@@ -522,6 +538,7 @@ public class PnlSnapshot {
 
         double lastPrice = depth.getMidPrice();
         seedCostBasis(lastPrice);
+        updateGrossInvestment(instrument, lastPrice);
         if (lastPrice != 0 && avgOpenPrice != 0 && Double.isFinite(lastPrice) && Double.isFinite(avgOpenPrice)) {
             lastPriceForUnrealized = lastPrice;
             boolean lastPriceSideFound = false;

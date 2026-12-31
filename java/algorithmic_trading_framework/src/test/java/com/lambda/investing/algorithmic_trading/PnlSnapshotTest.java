@@ -85,7 +85,7 @@ public class PnlSnapshotTest {
 		Assert.assertEquals(-200, pnlSnapshot.unrealizedPnl, 0.0001);//we dont have anything open
 		Assert.assertEquals(-200, pnlSnapshot.totalPnl, 0.0001);
 		Assert.assertEquals(10100, pnlSnapshot.netInvestment, 0.0001);
-        Assert.assertEquals(10100, pnlSnapshot.grossInvestment, 0.0001);
+		Assert.assertEquals(10000, pnlSnapshot.grossInvestment, 0.0001);
 
 
 		//sell 100@99
@@ -96,8 +96,8 @@ public class PnlSnapshotTest {
 		Assert.assertEquals(-200, pnlSnapshot.totalPnl, 0.0001);
         //netInvestment nets buys (+10100) against sells (-9900)
         Assert.assertEquals(200, pnlSnapshot.netInvestment, 0.0001);
-        //grossInvestment adds both buys and sells in positive
-        Assert.assertEquals(20000, pnlSnapshot.grossInvestment, 0.0001);
+		//grossInvestment is the open exposure, nothing once flat
+		Assert.assertEquals(0, pnlSnapshot.grossInvestment, 0.0001);
 	}
 
 	@Test public void testPnlOrderedUpdatesClosePosition() {
@@ -117,7 +117,7 @@ public class PnlSnapshotTest {
 		Assert.assertEquals(-200, pnlSnapshot.unrealizedPnl, 0.0001);//we dont have anything open
 		Assert.assertEquals(-200, pnlSnapshot.totalPnl, 0.0001);
 		Assert.assertEquals(10100, pnlSnapshot.netInvestment, 0.0001);
-        Assert.assertEquals(10100, pnlSnapshot.grossInvestment, 0.0001);
+		Assert.assertEquals(10000, pnlSnapshot.grossInvestment, 0.0001);
 
 		//sell 100@99
 		pnlSnapshot.updateExecutionReportTrade(createExecutionReport(Verb.Sell, 99, 100));
@@ -126,7 +126,7 @@ public class PnlSnapshotTest {
 		Assert.assertEquals(0, pnlSnapshot.unrealizedPnl, 0.0001);//we dont have anything open
 		Assert.assertEquals(-200, pnlSnapshot.totalPnl, 0.0001);
         Assert.assertEquals(200, pnlSnapshot.netInvestment, 0.0001);
-        Assert.assertEquals(20000, pnlSnapshot.grossInvestment, 0.0001);
+		Assert.assertEquals(0, pnlSnapshot.grossInvestment, 0.0001);
 	}
 
 	@Test public void testPnlOrderedUpdatesClosePositionInvert() {
@@ -148,7 +148,7 @@ public class PnlSnapshotTest {
 		Assert.assertEquals(0, pnlSnapshot.unrealizedPnl, 0.0001);//we dont have anything open
 		Assert.assertEquals(0, pnlSnapshot.totalPnl, 0.0001);
         Assert.assertEquals(-10100, pnlSnapshot.netInvestment, 0.0001);
-        Assert.assertEquals(10100, pnlSnapshot.grossInvestment, 0.0001);
+		Assert.assertEquals(10000, pnlSnapshot.grossInvestment, 0.0001);
 
 		//sell 100@99
 		pnlSnapshot.updateExecutionReportTrade(createExecutionReport(Verb.Buy, 99, 100));
@@ -157,7 +157,7 @@ public class PnlSnapshotTest {
 		Assert.assertEquals(0, pnlSnapshot.unrealizedPnl, 0.0001);//we dont have anything open
 		Assert.assertEquals(200, pnlSnapshot.totalPnl, 0.0001);
         Assert.assertEquals(-200, pnlSnapshot.netInvestment, 0.0001);
-        Assert.assertEquals(20000, pnlSnapshot.grossInvestment, 0.0001);
+		Assert.assertEquals(0, pnlSnapshot.grossInvestment, 0.0001);
 	}
 
 	@Test public void testPnlUpdatesOpenPosition() {
@@ -173,7 +173,7 @@ public class PnlSnapshotTest {
 		Assert.assertEquals(-200, pnlSnapshot.unrealizedPnl, 0.0001);//we dont have anything open
 		Assert.assertEquals(-200, pnlSnapshot.totalPnl, 0.0001);
 		Assert.assertEquals(10100, pnlSnapshot.netInvestment, 0.0001);
-        Assert.assertEquals(10100, pnlSnapshot.grossInvestment, 0.0001);
+		Assert.assertEquals(10000, pnlSnapshot.grossInvestment, 0.0001);
 
 		//sell 100@99
 		pnlSnapshot.updateExecutionReportTrade(createExecutionReport(Verb.Sell, 99, 100));
@@ -194,7 +194,7 @@ public class PnlSnapshotTest {
 		Assert.assertEquals(-200, pnlSnapshot.unrealizedPnl, 0.0001);//we dont have anything open
 		Assert.assertEquals(-200, pnlSnapshot.totalPnl, 0.0001);
 		Assert.assertEquals(10100, pnlSnapshot.netInvestment, 0.0001);
-        Assert.assertEquals(10100, pnlSnapshot.grossInvestment, 0.0001);
+		Assert.assertEquals(10000, pnlSnapshot.grossInvestment, 0.0001);
 
 		//sell 100@99
 		pnlSnapshot.updateExecutionReportTrade(createExecutionReport(Verb.Sell, 99, 100));
@@ -330,8 +330,8 @@ public class PnlSnapshotTest {
 
 		Assert.assertEquals(-200, pnlSnapshot.realizedPnl, 0.0001);
 		Assert.assertEquals(-100, pnlSnapshot.netPosition, 0.0001);
-		Assert.assertEquals(-200, pnlSnapshot.unrealizedPnl, 0.01);//we dont have anything open
-		Assert.assertEquals(-400, pnlSnapshot.totalPnl, 0.01);
+		Assert.assertEquals(-400, pnlSnapshot.unrealizedPnl, 0.01);//we dont have anything open
+		Assert.assertEquals(-600, pnlSnapshot.totalPnl, 0.01);
 
 	}
 
@@ -388,5 +388,34 @@ public class PnlSnapshotTest {
             instrument.setLeverage(1);
         }
     }
+
+	@Test
+	public void testGrossInvestmentFollowsExternalPositionAfterTrades() {
+		PnlSnapshotOrders pnlSnapshot = new PnlSnapshotOrders(instrumentPk);
+		pnlSnapshot.updateExecutionReportTrade(createExecutionReport(Verb.Buy, 100, 10));
+		pnlSnapshot.setExternalPosition(4);
+		Assert.assertEquals(400, pnlSnapshot.grossInvestment, 0.0001);
+		pnlSnapshot.setExternalPosition(0);
+		Assert.assertEquals(0, pnlSnapshot.grossInvestment, 0.0);
+	}
+
+	@Test
+	public void testPnlOrdersPartialCloseAndFlip() {
+		PnlSnapshotOrders pnlSnapshot = new PnlSnapshotOrders(instrumentPk);
+		pnlSnapshot.updateExecutionReportTrade(createExecutionReport(Verb.Buy, 100, 10));
+		pnlSnapshot.updateExecutionReportTrade(createExecutionReport(Verb.Sell, 110, 2));
+		Assert.assertEquals(20, pnlSnapshot.realizedPnl, 0.0001);
+		Assert.assertEquals(100, pnlSnapshot.avgOpenPrice, 0.0001);
+		Assert.assertEquals(880, pnlSnapshot.grossInvestment, 0.0001);
+
+		//flip to short 4, then cover it
+		pnlSnapshot.updateExecutionReportTrade(createExecutionReport(Verb.Sell, 120, 12));
+		Assert.assertEquals(180, pnlSnapshot.realizedPnl, 0.0001);
+		Assert.assertEquals(120, pnlSnapshot.avgOpenPrice, 0.0001);
+		pnlSnapshot.updateExecutionReportTrade(createExecutionReport(Verb.Buy, 115, 4));
+		Assert.assertEquals(200, pnlSnapshot.realizedPnl, 0.0001);
+		Assert.assertEquals(0, pnlSnapshot.netPosition, 0.0);
+		Assert.assertEquals(0, pnlSnapshot.grossInvestment, 0.0);
+	}
 
 }

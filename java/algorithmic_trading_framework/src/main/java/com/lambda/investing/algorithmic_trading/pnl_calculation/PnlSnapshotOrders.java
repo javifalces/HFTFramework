@@ -11,6 +11,8 @@ import java.util.*;
 
 public class PnlSnapshotOrders extends PnlSnapshot {
 
+	private static final double QUANTITY_EPSILON = 1E-9;
+
 	protected TreeMap<Double, Double> openBuys;
 	protected TreeMap<Double, Double> openSells;
 	protected TreeMap<Double, Double> openFees;//price to fee
@@ -42,73 +44,47 @@ public class PnlSnapshotOrders extends PnlSnapshot {
 		}
 	}
 
-	private double updateClosePosition(ExecutionReport executionReport, double quantityMultiplier) {
-
-		double quantityWithDirection = executionReport.getLastQuantity();
-		TreeMap<Double, Double> priceMap = openSells;
-		TreeMap<Double, Double> feeMap = openFees;
-		Set<Double> priceSet = priceMap
-				.keySet();////sells removed in ascending order to remove most losing positions first
-
-		if (executionReport.getVerb().equals(Verb.Sell)) {
-			priceMap = openBuys;
-			quantityWithDirection = -1 * quantityWithDirection;
-			priceSet = priceMap.descendingKeySet();////buys removed in descending
-		}
-
+	/**
+	 * Closes {@code closeQty} against the open lots of the current position, most losing lots first.
+	 */
+	private void updateClosePosition(double closeQty, double tradeQty, double quantityMultiplier) {
 		double sidePosition = Math.signum(netPosition);
-		double minPositionAbsTotal = Math.min(Math.abs(quantityWithDirection), Math.abs(netPosition));
+		NavigableMap<Double, Double> lots = netPosition > 0 ? openBuys.descendingMap() : openSells;
 
-		List<Double> pricesToRemove = new ArrayList<>();
-		double remainQty = minPositionAbsTotal;
-		double realizedFeesTemp = 0;
-		for (double price : priceSet) {
-			//first the lowest price bought
-			double initialPrice = price;
-			double qtyBuy = priceMap.get(initialPrice);
+		double remainQty = closeQty;
+		Iterator<Map.Entry<Double, Double>> iterator = lots.entrySet().iterator();
+		while (remainQty > QUANTITY_EPSILON && iterator.hasNext()) {
+			Map.Entry<Double, Double> lot = iterator.next();
+			double initialPrice = lot.getKey();
+			double lotQty = lot.getValue();
+			double matchedQty = Math.min(lotQty, remainQty);
 
-			double entryFee = feeMap.getOrDefault(initialPrice, 0.0);
-			double exitFee = lastFee;
-			if (exitFee < entryFee) {
-				//its a close with less qty?
-				double newEntryFee = Math.max(entryFee - exitFee, 0.0);
-				feeMap.put(initialPrice, newEntryFee);//update it for the next
-				entryFee = exitFee;
-			}
-			double totalFee = entryFee + exitFee;
+			double lotFee = openFees.getOrDefault(initialPrice, 0.0);
+			double entryFee = lotFee * matchedQty / lotQty;
+			realize(initialPrice, matchedQty, sidePosition, quantityMultiplier,
+					entryFee + lastFee * matchedQty / tradeQty);
 
-			double minPositionAbs = Math.min(Math.abs(qtyBuy), Math.abs(netPosition));
-			double realizedPnlTemp = (lastPrice - initialPrice) * minPositionAbs * sidePosition * quantityMultiplier;
-			//include fees!
-			realizedPnlTemp -= (totalFee);
-
-			if (Double.isNaN(realizedPnlTemp)) {
-				realizedPnlTemp = 0.0;
-			}
-			realizedPnl += realizedPnlTemp;
-			realizedFeesTemp += totalFee;
-			remainQty -= Math.abs(qtyBuy);
-
-			if (remainQty <= 0) {
-				if (remainQty == 0) {
-					priceMap.remove(price);
-				} else {
-					priceMap.put(price, Math.abs(remainQty));
-				}
-				break;
+			remainQty -= matchedQty;
+			if (lotQty - matchedQty <= QUANTITY_EPSILON) {
+				openFees.remove(initialPrice);
+				iterator.remove();
 			} else {
-				pricesToRemove.add(price);
+				openFees.put(initialPrice, lotFee - entryFee);
+				lot.setValue(lotQty - matchedQty);
 			}
-
 		}
-
-		for (double price : pricesToRemove) {
-			priceMap.remove(price);
-			feeMap.remove(price);
+		if (remainQty > QUANTITY_EPSILON) {
+			//position without lots (changed externally)
+			realize(avgOpenPrice, remainQty, sidePosition, quantityMultiplier, lastFee * remainQty / tradeQty);
 		}
+	}
 
-		return Math.abs(remainQty);
-
+	private void realize(double initialPrice, double quantity, double sidePosition, double quantityMultiplier,
+	                     double fee) {
+		double realizedPnlTemp = (lastPrice - initialPrice) * quantity * sidePosition * quantityMultiplier - fee;
+		if (!Double.isNaN(realizedPnlTemp)) {
+			realizedPnl += realizedPnlTemp;
+		}
 	}
 
 	private double getAvgOpenPrice(TreeMap<Double, Double> priceMap) {
@@ -206,58 +182,38 @@ public class PnlSnapshotOrders extends PnlSnapshot {
 		double newPosition = netPosition + quantityWithDirection;
 //		logger.info("{} {} new position: {}", executionReport.getInstrument(),executionReport.getClientOrderId(), newPosition);
 
-		boolean isClosePosition = newPosition == 0;//close pnl is saved when we have position ==0
-		boolean isChangeSide = netPosition != 0 && Math.signum(netPosition) != Math.signum(newPosition);
-		boolean partialClosePosition =
-				netPosition != 0 && Math.signum(netPosition) != Math.signum(quantityWithDirection);
+		double tradeQty = Math.abs(quantityWithDirection);
+		double closeQty = netPosition != 0 && Math.signum(netPosition) != Math.signum(quantityWithDirection)
+				? Math.min(tradeQty, Math.abs(netPosition)) : 0.0;
 		//			realizedPnl
-		if (isClosePosition || isChangeSide || partialClosePosition) {
-			//closed position
-			double remainQty = updateClosePosition(executionReport, quantityMultiplier);
-			netPosition = newPosition;
-//			lastQuantity = remainQty;
-			if (remainQty == 0) {
-				isClosePosition = true;
-				if (netPosition > 0) {
-					avgOpenPrice = getAvgOpenPrice(openBuys);
-				}
-				if (netPosition < 0) {
-					avgOpenPrice = getAvgOpenPrice(openSells);
-				}
-
-			}
-
+		if (closeQty > 0) {
+			updateClosePosition(closeQty, tradeQty, quantityMultiplier);
+		}
+		if (Math.abs(newPosition) <= QUANTITY_EPSILON) {
+			newPosition = 0.0;//avoid floating point dust
+			openBuys.clear();
+			openSells.clear();
+			openFees.clear();
 		}
 
-		//			totalPnl
-
 		//			avg open price
-		double prevAvgOpenPrice = avgOpenPrice;
-		if (!isClosePosition) {
-			double newAvgOpenPrice = lastPrice;
-			openFees.put(lastPrice, lastFee);
-			if (lastVerb.equalsIgnoreCase(Verb.Buy.name())) {
-				openBuys.put(lastPrice, Math.abs(lastQuantity));
-				newAvgOpenPrice = getAvgOpenPrice(openBuys);
-			} else {
-				openSells.put(lastPrice, Math.abs(lastQuantity));
-				newAvgOpenPrice = getAvgOpenPrice(openSells);
+		double openQty = tradeQty - closeQty;
+		if (newPosition != 0) {
+			TreeMap<Double, Double> positionLots = newPosition > 0 ? openBuys : openSells;
+			if (openQty > QUANTITY_EPSILON) {
+				positionLots.merge(lastPrice, openQty, Double::sum);
+				openFees.merge(lastPrice, lastFee * openQty / tradeQty, Double::sum);
 			}
-			avgOpenPrice = newAvgOpenPrice;
-
-		} else {
-			if (executionReport.getLastQuantity() > Math.abs(netPosition)) {
-				avgOpenPrice = lastPrice;
+			if (!positionLots.isEmpty()) {
+				avgOpenPrice = getAvgOpenPrice(positionLots);
 			}
 		}
 
 		//			net investment : nets buys (added) against sells (discounted)
-		double tradeNotional = Math.abs(executionReport.getLastQuantity()) * lastPrice;
 		netInvestment += quantityWithDirection * lastPrice;
-		//			gross investment : buys and sells both added in positive
-		grossInvestment += tradeNotional;
 		//net position
 		netPosition = newPosition;
+		updateGrossInvestment(instrument, lastPrice);
 
 		//number of trades
 		numberOfTrades.incrementAndGet();
@@ -377,6 +333,7 @@ public class PnlSnapshotOrders extends PnlSnapshot {
 
 		double lastPrice = depth.getMidPrice();
 		seedCostBasis(lastPrice);
+		updateGrossInvestment(instrument, lastPrice);
 		if (lastPrice != 0 && avgOpenPrice != 0 && Double.isFinite(lastPrice) && Double.isFinite(avgOpenPrice)) {
 			updateOpenPosition(depth, quantityMultiplier);
 		}
