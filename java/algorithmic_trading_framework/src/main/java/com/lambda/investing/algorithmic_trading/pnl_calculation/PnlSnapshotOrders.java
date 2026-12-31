@@ -209,11 +209,9 @@ public class PnlSnapshotOrders extends PnlSnapshot {
 			}
 		}
 
-		//			net investment : nets buys (added) against sells (discounted)
-		netInvestment += quantityWithDirection * lastPrice;
 		//net position
 		netPosition = newPosition;
-		updateGrossInvestment(instrument, lastPrice);
+		updateInvestment();
 
 		//number of trades
 		numberOfTrades.incrementAndGet();
@@ -333,7 +331,7 @@ public class PnlSnapshotOrders extends PnlSnapshot {
 
 		double lastPrice = depth.getMidPrice();
 		seedCostBasis(lastPrice);
-		updateGrossInvestment(instrument, lastPrice);
+		updateInvestment();
 		if (lastPrice != 0 && avgOpenPrice != 0 && Double.isFinite(lastPrice) && Double.isFinite(avgOpenPrice)) {
 			updateOpenPosition(depth, quantityMultiplier);
 		}

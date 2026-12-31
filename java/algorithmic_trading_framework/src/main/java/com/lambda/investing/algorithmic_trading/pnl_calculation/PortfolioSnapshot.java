@@ -69,7 +69,7 @@ public class PortfolioSnapshot {
         } else if (scoreEnum.equals(ScoreEnum.unrealized_pnl)) {
             output = (unrealizedPnl);
         } else if (scoreEnum.equals(ScoreEnum.pnl_to_map)) {
-            output = (totalPnl / Math.abs(netInvestment));
+            output = netInvestment == 0 ? 0.0 : totalPnl / Math.abs(netInvestment);
         } else if (scoreEnum.equals(ScoreEnum.asymmetric_dampened_pnl_to_map)) {
             double speculative = Math.min(unrealizedPnl, 0.);
             double asymmetric = (realizedPnl + speculative);
